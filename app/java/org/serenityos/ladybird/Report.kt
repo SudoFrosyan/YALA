@@ -27,17 +27,13 @@ fun Activity.showReport(title: String, finishAfter: Boolean = false) {
     report.appendLine("\n== ladybird.log")
     report.appendLine(runCatching { File(cacheDir, "ladybird.log").tail(20000) }.getOrElse { it.toString() })
 
-    val text = TextView(this).apply {
-        this.text = report
-        textSize = 11f
-        setTextIsSelectable(true)
-        setPadding(dp(16), dp(8), dp(16), dp(8))
-    }
+    val content = layoutInflater.inflate(R.layout.report, null)
+    content.findViewById<TextView>(R.id.report).text = report
     AlertDialog.Builder(this)
         .setTitle(title)
-        .setView(android.widget.ScrollView(this).apply { addView(text) })
-        .setPositiveButton("Скопировать") { _, _ -> copyText(report.toString()) }
-        .setNegativeButton("Закрыть", null)
+        .setView(content)
+        .setPositiveButton(R.string.copy) { _, _ -> copyText(report.toString()) }
+        .setNegativeButton(R.string.close, null)
         .setOnDismissListener { if (finishAfter) finish() }
         .show()
 }

@@ -3,11 +3,10 @@ package org.serenityos.ladybird
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
-import android.view.WindowInsetsController
 
 abstract class ScreenActivity : Activity() {
-    protected abstract val heading: String
-    protected open val footer: String? = null
+    protected abstract val heading: Int
+    protected open val footer: Int? = null
     protected open val refreshMillis: Long = 0
 
     private var list: ListView? = null
@@ -27,12 +26,11 @@ abstract class ScreenActivity : Activity() {
             return
         }
         browser = running
-        val view = listView(heading, ::rows, footer, ::onFooter)
+        val view = listView(getString(heading), ::rows, footer?.let { getString(it) }, ::onFooter)
         list = view
         window.setDecorFitsSystemWindows(false)
         setContentView(view.root)
-        val bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        window.insetsController?.setSystemBarsAppearance(if (isNight) 0 else bars, bars)
+        matchSystemBars()
     }
 
     override fun onStart() {
@@ -62,16 +60,16 @@ abstract class ScreenActivity : Activity() {
         list?.fill()
     }
 
-    protected fun confirm(question: String, button: String = "Удалить", action: () -> Unit) {
+    protected fun confirm(question: String, button: Int = R.string.delete, action: () -> Unit) {
         AlertDialog.Builder(this)
             .setTitle(question)
             .setPositiveButton(button) { _, _ -> action() }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
-    protected fun toggle(title: String, on: Boolean, about: String, change: () -> Unit) =
-        Row("$title: ${if (on) "вкл" else "выкл"}", about, open = {
+    protected fun toggle(title: Int, on: Boolean, about: Int, change: () -> Unit) =
+        Row(getString(if (on) R.string.toggle_on else R.string.toggle_off, getString(title)), getString(about), open = {
             change()
             redraw()
         }, remove = null)

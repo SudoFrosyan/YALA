@@ -1,0 +1,15 @@
+diff --git a/Libraries/LibMediaCodecs/Rust/src/ffmpeg/ffmpeg_video_decoder.rs b/Libraries/LibMediaCodecs/Rust/src/ffmpeg/ffmpeg_video_decoder.rs
+index 5d995dc..19f3bdc 100644
+--- a/Libraries/LibMediaCodecs/Rust/src/ffmpeg/ffmpeg_video_decoder.rs
++++ b/Libraries/LibMediaCodecs/Rust/src/ffmpeg/ffmpeg_video_decoder.rs
+@@ -99,6 +99,10 @@ impl FFmpegVideoDecoder {
+         if !library.has_decoder(codec.codec_id()) {
+             return None;
+         }
++        #[cfg(target_os = "android")]
++        if matches!(codec.codec_id(), CodecID::AV1) && std::env::var_os("LADYBIRD_DISABLE_AV1").is_some() {
++            return None;
++        }
+         // H.264 and H.265 are decoded by the device, and few devices go beyond 8 bits with 4:2:0 chroma, which are the
+         // profiles up to High and Main. FFmpeg can't read the frames of more bits that they would give either.
+         #[cfg(target_os = "android")]

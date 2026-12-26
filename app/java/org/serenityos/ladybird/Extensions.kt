@@ -1,14 +1,143 @@
 package org.serenityos.ladybird
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.Dialog
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import android.text.format.DateUtils
 import android.view.Gravity
 import android.view.ViewGroup
 import android.view.Window
-import android.widget.LinearLayout
+import android.widget.FrameLayout
+import android.widget.TextView
+import java.io.File
 
 class ExtensionButton(val id: String, val name: String, val badge: String, val icon: Bitmap?)
+
+class Extensions(private val browser: LadybirdActivity) {
+    private var buttons = emptyList<ExtensionButton>()
+    private var popup: ExtensionPopup? = null
+    private val prompts = HashMap<Long, AlertDialog>()
+
+    fun installedCount(): Int =
+        File(browser.filesDir, "data/Ladybird/Extensions/Installed").list { _, name -> name.endsWith(".xpi") }?.size ?: 0
+
+    fun actionsChanged(ids: Array<String>, names: Array<String>, badges: Array<String>, icons: Array<Any?>, widths: IntArray,
+        heights: IntArray) {
+        buttons = ids.indices.map { i ->
+            val icon = (icons[i] as? IntArray)?.takeIf { widths[i] > 0 && heights[i] > 0 }
+                ?.let { Bitmap.createBitmap(it, widths[i], heights[i], Bitmap.Config.ARGB_8888) }
+            ExtensionButton(ids[i], names[i], badges[i], icon)
+        }
+    }
+
+    fun showList() {
+        var screen: Dialog? = null
+        screen = browser.listScreen(browser.getString(R.string.extensions_title), {
+            buttons.map { button ->
+                Row(button.name, button.badge.ifBlank { browser.getString(R.string.open) }, open = {
+                    screen?.dismiss()
+                    click(button)
+                }, remove = null)
+            } + Row(browser.getString(R.string.extensions_manage), browser.getString(R.string.extensions_manage_about), open = {
+                screen?.dismiss()
+                browser.tabs.openInNewTab("about:extensions")
+            }, remove = null)
+        }, browser.getString(R.string.extensions_install), {
+            screen?.dismiss()
+            chooseFile()
+        }, refreshMillis = 1000)
+    }
+
+    private fun click(button: ExtensionButton) {
+        val view = browser.tabs.active?.readyImpl
+        if (view == null)
+            browser.toast(browser.getString(R.string.open_page_first))
+        else
+            LadybirdActivity.nativeExtensionActionClicked(view.viewId, button.id)
+    }
+
+    fun chooseFile() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        runCatching { browser.startActivityForResult(intent, PICK_FILE) }
+    }
+
+    fun install(uri: Uri) {
+        Thread {
+            val copy = runCatching {
+                val directory = File(browser.cacheDir, "extensions").apply { mkdirs() }
+                directory.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > DateUtils.HOUR_IN_MILLIS }
+                    ?.forEach { it.delete() }
+                val file = File(directory, "install-${System.currentTimeMillis()}.xpi")
+                browser.contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
+                file
+            }.getOrNull()
+            browser.runOnUiThread {
+                if (copy == null)
+                    browser.toast(browser.getString(R.string.read_failed), long = true)
+                else
+                    LadybirdActivity.nativeInstallExtensionFromFile(copy.absolutePath)
+            }
+        }.start()
+    }
+
+    fun openPopup(viewId: Long, ownerViewId: Long, name: String, height: Int) {
+        if (browser.tabs.active?.readyImpl?.viewId != ownerViewId) {
+            LadybirdActivity.nativeExtensionPopupDismissed(viewId)
+            return
+        }
+        popup?.dismiss()
+        popup = ExtensionPopup(browser, viewId, name, height) { closed ->
+            LadybirdActivity.nativeExtensionPopupDismissed(closed.viewId)
+            if (popup === closed)
+                popup = null
+        }
+    }
+
+    fun resizePopup(viewId: Long, height: Int) {
+        popup?.takeIf { it.viewId == viewId }?.resize(height)
+    }
+
+    fun showPopup(viewId: Long) {
+        val shown = popup?.takeIf { it.viewId == viewId } ?: return
+        shown.show()
+        LadybirdActivity.nativeExtensionPopupDidShow(viewId)
+    }
+
+    fun closePopup(viewId: Long) {
+        popup?.takeIf { it.viewId == viewId }?.dismiss()
+    }
+
+    fun prompt(requestId: Long, isInstall: Boolean, title: String, message: String) {
+        var accepted = false
+        prompts[requestId] = AlertDialog.Builder(browser)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton(if (isInstall) R.string.extensions_add else R.string.extensions_allow) { _, _ -> accepted = true }
+            .setNegativeButton(R.string.cancel, null)
+            .setOnDismissListener {
+                prompts.remove(requestId)
+                LadybirdActivity.nativeAnswerExtensionPrompt(requestId, isInstall, accepted)
+            }
+            .show()
+    }
+
+    fun closePrompt(requestId: Long) {
+        val dialog = prompts.remove(requestId) ?: return
+        dialog.setOnDismissListener(null)
+        dialog.dismiss()
+    }
+
+    fun notice(title: String, text: String) {
+        AlertDialog.Builder(browser).setTitle(title).setMessage(text).setPositiveButton(R.string.ok, null).show()
+    }
+
+    companion object {
+        const val PICK_FILE = 2
+    }
+}
 
 class ExtensionPopup(
     private val activity: Activity,
@@ -22,15 +151,10 @@ class ExtensionPopup(
     private var dismissed = false
 
     init {
-        val palette = Palette(activity.isNight)
-        val content = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(palette.background)
-            addView(activity.label(name, 16f, palette.text).apply {
-                setPadding(activity.dp(16), activity.dp(14), activity.dp(16), activity.dp(8))
-            })
-            addView(webView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, pageHeight(height)))
-        }
+        val content = activity.layoutInflater.inflate(R.layout.extension_popup, null)
+        content.findViewById<TextView>(R.id.title).text = name
+        content.findViewById<FrameLayout>(R.id.page)
+            .addView(webView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, pageHeight(height)))
         webView.client = PopupClient()
         webView.presize(activity.resources.displayMetrics.widthPixels, pageHeight(height))
         webView.initialize(false, viewId)

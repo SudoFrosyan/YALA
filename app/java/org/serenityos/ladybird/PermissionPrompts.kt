@@ -13,29 +13,29 @@ class PermissionPrompts(private val browser: LadybirdActivity) {
     private val waitingAndroidRequests = ArrayDeque<Pair<Array<String>, (Boolean) -> Unit>>()
 
     fun ask(tab: Tab, answerId: Long, permission: Int, origin: String, systemDenied: Boolean) {
-        if (!browser.isActive(tab)) {
+        if (!(browser.tabs.active === tab)) {
             tab.view?.impl?.answerPermissionRequest(answerId, WebViewImplementation.PROMPT_DISMISSED)
             return
         }
         val site = Store.siteOf(origin) ?: origin
         val what = when (permission) {
-            WebViewImplementation.PERMISSION_CAMERA -> "камеру"
-            WebViewImplementation.PERMISSION_GEOLOCATION -> "местоположение"
-            WebViewImplementation.PERMISSION_MICROPHONE -> "микрофон"
-            else -> "уведомления"
-        }
+            WebViewImplementation.PERMISSION_CAMERA -> R.string.permission_camera
+            WebViewImplementation.PERMISSION_GEOLOCATION -> R.string.permission_location
+            WebViewImplementation.PERMISSION_MICROPHONE -> R.string.permission_microphone
+            else -> R.string.permission_notifications
+        }.let { browser.getString(it) }
         var outcome = WebViewImplementation.PROMPT_DISMISSED
         val builder = AlertDialog.Builder(browser).setTitle(site)
         if (systemDenied) {
-            builder.setMessage("Сайту нужен доступ ($what), но приложению он запрещён в настройках Android.")
-                .setPositiveButton("Настройки") { _, _ -> openAppSettings() }
-                .setNegativeButton("Закрыть", null)
+            builder.setMessage(browser.getString(R.string.permission_denied_by_android, what))
+                .setPositiveButton(R.string.open_settings) { _, _ -> openAppSettings() }
+                .setNegativeButton(R.string.close, null)
         } else {
-            builder.setMessage("Разрешить сайту $what?")
-                .setPositiveButton("Разрешить") { _, _ -> outcome = WebViewImplementation.PROMPT_ALLOW_ALWAYS }
-                .setNegativeButton("Запретить") { _, _ -> outcome = WebViewImplementation.PROMPT_BLOCK }
+            builder.setMessage(browser.getString(R.string.permission_question, what))
+                .setPositiveButton(R.string.allow) { _, _ -> outcome = WebViewImplementation.PROMPT_ALLOW_ALWAYS }
+                .setNegativeButton(R.string.block) { _, _ -> outcome = WebViewImplementation.PROMPT_BLOCK }
             if (permission != WebViewImplementation.PERMISSION_NOTIFICATIONS)
-                builder.setNeutralButton("Только сейчас") { _, _ -> outcome = WebViewImplementation.PROMPT_ALLOW_ONCE }
+                builder.setNeutralButton(R.string.allow_once) { _, _ -> outcome = WebViewImplementation.PROMPT_ALLOW_ONCE }
         }
         val dialog = builder.create()
         dialog.setOnDismissListener {

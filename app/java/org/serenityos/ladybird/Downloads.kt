@@ -45,7 +45,7 @@ class Downloads(private val context: Context) {
     fun start(url: String, name: String, mimeType: String, userAgent: String, referrer: String) {
         if (url.startsWith("data:", ignoreCase = true)) {
             val comma = url.indexOf(',')
-            require(comma > 0) { "Неверный data: адрес" }
+            require(comma > 0) { context.getString(R.string.bad_data_url) }
             val header = url.substring(5, comma)
             val payload = url.substring(comma + 1)
             val bytes = if (header.endsWith(";base64", ignoreCase = true))
@@ -81,8 +81,8 @@ class Downloads(private val context: Context) {
         if (mimeType.isNotEmpty())
             values.put(MediaStore.Downloads.MIME_TYPE, mimeType)
         val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("Не удалось создать файл")
-        val output = resolver.openOutputStream(uri) ?: error("Не удалось записать файл")
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error(context.getString(R.string.create_failed))
+        val output = resolver.openOutputStream(uri) ?: error(context.getString(R.string.write_failed))
         output.use(fill)
         add(Entry(-1, name, uri.toString(), mimeType))
     }
@@ -148,10 +148,10 @@ class Downloads(private val context: Context) {
             return name.replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1f]"), "_").trim().ifEmpty { "download" }.take(120)
         }
 
-        fun size(bytes: Long): String = when {
-            bytes >= 1L shl 30 -> "%.1f ГБ".format(bytes.toDouble() / (1L shl 30))
-            bytes >= 1L shl 20 -> "%.1f МБ".format(bytes.toDouble() / (1L shl 20))
-            else -> "${bytes / 1024} КБ"
+        fun size(context: Context, bytes: Long): String = when {
+            bytes >= 1L shl 30 -> context.getString(R.string.size_gb, bytes.toDouble() / (1L shl 30))
+            bytes >= 1L shl 20 -> context.getString(R.string.size_mb, bytes.toDouble() / (1L shl 20))
+            else -> context.getString(R.string.size_kb, bytes / 1024)
         }
     }
 }

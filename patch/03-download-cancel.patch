@@ -1,0 +1,19 @@
+diff --git a/UI/Android/src/main/cpp/LadybirdActivity.cpp b/UI/Android/src/main/cpp/LadybirdActivity.cpp
+index 40811bb..248e200 100644
+--- a/UI/Android/src/main/cpp/LadybirdActivity.cpp
++++ b/UI/Android/src/main/cpp/LadybirdActivity.cpp
+@@ -828,6 +828,14 @@ Java_org_serenityos_ladybird_LadybirdActivity_nativeResumePausedMedia(JNIEnv*, j
+         s_hub_connection->async_media_resume_paused();
+ }
+ 
++extern "C" JNIEXPORT void JNICALL Java_org_serenityos_ladybird_LadybirdActivity_nativeCancelDownload(JNIEnv*, jobject, jlong);
++extern "C" JNIEXPORT void JNICALL
++Java_org_serenityos_ladybird_LadybirdActivity_nativeCancelDownload(JNIEnv*, jobject, jlong id)
++{
++    if (s_hub_connection)
++        s_hub_connection->async_cancel_download(static_cast<u64>(id));
++}
++
+ extern "C" JNIEXPORT void JNICALL
+ Java_org_serenityos_ladybird_LadybirdActivity_nativeResumeDownload(JNIEnv*, jobject, jlong id)
+ {

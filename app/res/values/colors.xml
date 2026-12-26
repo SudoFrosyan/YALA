@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="icon_background">#202124</color>
+    <color name="private_tint">#447e57c2</color>
+    <color name="background">#ffffff</color>
+    <color name="field">#f0f0f3</color>
+    <color name="text">#111113</color>
+    <color name="muted">#6b6b73</color>
 </resources>

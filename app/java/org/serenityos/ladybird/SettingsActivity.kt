@@ -4,43 +4,47 @@ import android.content.Intent
 import android.os.Build
 
 class SettingsActivity : ScreenActivity() {
-    override val heading = "Настройки"
-    override val footer = "Перезапустить и применить"
+    override val heading = R.string.settings_title
+    override val footer = R.string.restart_apply
 
     override fun onFooter() = browser.restart()
 
     override fun rows(): List<Row> {
         val settings = browser.settings
-        val gpuWarning = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R) " На этом Android GPU может давать серый экран." else ""
+        val old = Build.VERSION.SDK_INT <= Build.VERSION_CODES.R
         return listOfNotNull(
-            Row("Приватность и отпечаток", "Шум в canvas, WebGL и звуке, WebRTC, свои значения", open = {
+            Row(getString(R.string.settings_privacy), getString(R.string.settings_privacy_about), open = {
                 startActivity(Intent(this, PrivacyActivity::class.java))
             }, remove = null),
-            Row("Отрисовка: ${if (settings.cpuPainting) "процессор" else "GPU"}", "Нажми, чтобы сменить.$gpuWarning", open = {
-                settings.cpuPainting = !settings.cpuPainting
-                redraw()
-            }, remove = null),
-            if (settings.cpuPainting) null else toggle("GPU без песочницы", settings.unsandboxedGpu,
-                "Только если GPU даёт серый экран. Вредный сайт сможет добраться до куки и паролей") {
+            Row(
+                getString(if (settings.cpuPainting) R.string.painting_cpu else R.string.painting_gpu),
+                getString(if (old) R.string.painting_about_old else R.string.painting_about),
+                open = {
+                    settings.cpuPainting = !settings.cpuPainting
+                    redraw()
+                },
+                remove = null,
+            ),
+            if (settings.cpuPainting) null else toggle(R.string.unsandboxed_gpu, settings.unsandboxedGpu,
+                R.string.unsandboxed_gpu_about) {
                 settings.unsandboxedGpu = !settings.unsandboxedGpu
             },
-            toggle("JIT", settings.jit, "Быстрее JavaScript, но слабее защита от вредных сайтов") {
+            toggle(R.string.jit, settings.jit, R.string.jit_about) {
                 settings.jit = !settings.jit
             },
-            toggle("WebGL", settings.webgl, "3D в браузере. Без него тяжёлые сайты могут быть легче") {
+            toggle(R.string.webgl, settings.webgl, R.string.webgl_about) {
                 settings.webgl = !settings.webgl
             },
-            toggle("Видео AV1", settings.av1, "Выключено: сайты отдают VP9 или H.264, которые декодирует сам телефон") {
+            toggle(R.string.av1, settings.av1, R.string.av1_about) {
                 settings.av1 = !settings.av1
             },
-            toggle("Экономить память", settings.saveMemory, "Выгружать фоновые вкладки. Действует сразу") {
+            toggle(R.string.save_memory, settings.saveMemory, R.string.save_memory_about) {
                 settings.saveMemory = !settings.saveMemory
             },
-            toggle("Подробный лог", settings.debugLog, "Без него движок чуть быстрее") {
+            toggle(R.string.debug_log, settings.debugLog, R.string.debug_log_about) {
                 settings.debugLog = !settings.debugLog
             },
-            toggle("DevTools", settings.devTools,
-                "Сервер Firefox DevTools на порту 6000. Пока включён, к нему может подключиться любое приложение на телефоне") {
+            toggle(R.string.devtools, settings.devTools, R.string.devtools_about) {
                 settings.devTools = !settings.devTools
             },
         )

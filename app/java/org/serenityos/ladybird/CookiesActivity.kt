@@ -5,14 +5,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.EditText
-import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
 class CookiesActivity : ScreenActivity() {
-    override val heading = "Куки"
-    override val footer = "Экспорт и импорт"
+    override val heading = R.string.cookies_title
+    override val footer = R.string.cookies_footer
 
     private var cookies = emptyList<JSONObject>()
     private var site: String? = null
@@ -37,12 +36,12 @@ class CookiesActivity : ScreenActivity() {
 
     override fun rows(): List<Row> {
         val open = site ?: return cookies.groupBy { domainOf(it) }.toSortedMap().map { (domain, list) ->
-            Row(domain, "Куки: ${list.size}", open = {
+            Row(domain, getString(R.string.cookies_count, list.size), open = {
                 site = domain
                 redraw()
-            }, remove = { confirm("Удалить куки $domain?") { delete(list) } })
+            }, remove = { confirm(getString(R.string.cookies_delete_question, domain)) { delete(list) } })
         }
-        val back = Row("← Все сайты", open, open = {
+        val back = Row(getString(R.string.cookies_all_sites), open, open = {
             site = null
             redraw()
         }, remove = null)
@@ -57,10 +56,10 @@ class CookiesActivity : ScreenActivity() {
         AlertDialog.Builder(this)
             .setTitle(cookie.optString("name"))
             .setView(input)
-            .setPositiveButton("Сохранить") { _, _ ->
+            .setPositiveButton(R.string.save) { _, _ ->
                 send(listOf(JSONObject(cookie.toString()).put("value", input.text.toString())))
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -95,7 +94,7 @@ class CookiesActivity : ScreenActivity() {
             } else if (attempts > 0) {
                 await(file, attempts - 1, ready)
             } else {
-                Toast.makeText(this, "Движок не ответил", Toast.LENGTH_LONG).show()
+                toast(getString(R.string.engine_silent), long = true)
             }
         }, 100)
     }
@@ -111,10 +110,10 @@ class CookiesActivity : ScreenActivity() {
 
     override fun onFooter() {
         AlertDialog.Builder(this)
-            .setTitle("Куки")
-            .setItems(arrayOf("Сохранить все в файл", "Загрузить из файла")) { _, which ->
+            .setTitle(R.string.cookies_title)
+            .setItems(arrayOf(getString(R.string.cookies_save_all), getString(R.string.cookies_load_file))) { _, which ->
                 if (which == 0)
-                    confirm("В файле будут все твои входы на сайты: кто получит файл, войдёт в аккаунты.", "Сохранить") {
+                    confirm(getString(R.string.cookies_export_warning), R.string.save) {
                         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                             .setType("application/json").putExtra(Intent.EXTRA_TITLE, "cookies.json")
                         runCatching { startActivityForResult(intent, SAVE) }
@@ -139,7 +138,7 @@ class CookiesActivity : ScreenActivity() {
 
     private fun save(uri: Uri) = dump { text ->
         val saved = runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) } }.isSuccess
-        Toast.makeText(this, if (saved) "Сохранено" else "Не удалось сохранить", Toast.LENGTH_SHORT).show()
+        toast(getString(if (saved) R.string.saved else R.string.save_failed))
     }
 
     private fun load(uri: Uri) {
@@ -148,10 +147,10 @@ class CookiesActivity : ScreenActivity() {
         }.getOrNull()
         val count = runCatching { JSONArray(text!!).length() }.getOrNull()
         if (text == null || count == null) {
-            Toast.makeText(this, "Это не файл куки в JSON", Toast.LENGTH_LONG).show()
+            toast(getString(R.string.cookies_bad_file), long = true)
             return
         }
-        confirm("Загрузить куки: $count? Одноимённые заменятся.", "Загрузить") { upload(text) }
+        confirm(getString(R.string.cookies_load_question, count), R.string.load) { upload(text) }
     }
 
     private companion object {

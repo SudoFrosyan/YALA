@@ -1,0 +1,44 @@
+diff --git a/Libraries/LibFetch/Fetch/Infrastructure/HTTP.cpp b/Libraries/LibFetch/Fetch/Infrastructure/HTTP.cpp
+index 1ce66d1..973ad2b 100644
+--- a/Libraries/LibFetch/Fetch/Infrastructure/HTTP.cpp
++++ b/Libraries/LibFetch/Fetch/Infrastructure/HTTP.cpp
+@@ -6,6 +6,8 @@
+ 
+ #include <LibFetch/Fetch/Infrastructure/HTTP.h>
+ #include <LibFetch/Fetch/Infrastructure/HTTP/Requests.h>
++#include <LibURL/Site.h>
++#include <stdlib.h>
+ #include <LibWebCommon/Loader/LoaderConfigSnapshot.h>
+ 
+ namespace Web::Fetch::Infrastructure {
+@@ -14,7 +16,29 @@ namespace Web::Fetch::Infrastructure {
+ String default_user_agent_value(LoaderConfig const& loader_config, URL::Origin const& top_level_origin, URL::Origin const& origin)
+ {
+     // A default `User-Agent` value is an implementation-defined header value for the `User-Agent` header.
+-    return loader_config.user_agent_for(top_level_origin, origin);
++    auto user_agent = loader_config.user_agent_for(top_level_origin, origin);
++    auto const* seed = getenv("LADYBIRD_RANDOM_USER_AGENT");
++    if (!seed || !user_agent.bytes_as_string_view().contains("Mobile"sv))
++        return user_agent;
++
++#define ANDROID_WEBKIT "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) "
++    static constexpr StringView templates[] {
++        ANDROID_WEBKIT "Chrome/159.0.0.0 Mobile Safari/537.36"sv,
++        ANDROID_WEBKIT "Chrome/158.0.0.0 Mobile Safari/537.36"sv,
++        ANDROID_WEBKIT "Chrome/157.0.0.0 Mobile Safari/537.36"sv,
++        ANDROID_WEBKIT "Chrome/159.0.0.0 Mobile Safari/537.36 EdgA/159.0.0.0"sv,
++        ANDROID_WEBKIT "SamsungBrowser/28.0 Chrome/151.0.0.0 Mobile Safari/537.36"sv,
++    };
++#undef ANDROID_WEBKIT
++
++    u64 hash = strtoull(seed, nullptr, 10);
++    if (auto site = URL::Site::serialize_for_partitioning(top_level_origin); site.has_value()) {
++        auto name = site->to_utf8();
++        for (auto byte : name.bytes())
++            hash = (hash ^ byte) * 0x100000001b3ULL;
++    }
++    auto chosen = templates[(hash >> 32) % (sizeof(templates) / sizeof(templates[0]))];
++    return MUST(String::from_utf8(chosen));
+ }
+ 
+ // The top-level origin is the environment's, or that of its top-level creation URL.

@@ -2,7 +2,6 @@ package org.serenityos.ladybird
 
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 
 class ExternalLinks(private val browser: LadybirdActivity) {
     private val handlers = HashMap<Long, Intent>()
@@ -30,7 +29,7 @@ class ExternalLinks(private val browser: LadybirdActivity) {
     private fun start(intent: Intent): Boolean {
         val started = runCatching { browser.startActivity(intent) }.isSuccess
         if (!started)
-            Toast.makeText(browser, "Нечем открыть ссылку", Toast.LENGTH_SHORT).show()
+            browser.toast(browser.getString(R.string.nothing_opens_link))
         return started
     }
 

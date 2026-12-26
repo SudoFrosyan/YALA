@@ -57,7 +57,7 @@ jobs:
             engine/UI/Android/src/main/assets/ladybird-assets.zip
             engine/UI/Android/build/helpers
             engine/UI/Android/build/prebuilt-jni
-          key: engine-${{ env.ENGINE_REF }}-${{ hashFiles('patch/engine.py', 'patch/clear_site.cpp.part', 'patch/cookies.cpp.part', 'app/build.gradle.kts', 'pgo-profile/ladybird.proftext') }}
+          key: engine-${{ env.ENGINE_REF }}-${{ hashFiles('patch/**', 'app/build.gradle.kts', 'pgo-profile/ladybird.proftext') }}
 
       - name: Освободить место
         if: steps.engine.outputs.cache-hit != 'true'
@@ -160,7 +160,7 @@ jobs:
             engine/UI/Android/src/main/assets/ladybird-assets.zip
             engine/UI/Android/build/helpers
             engine/UI/Android/build/prebuilt-jni
-          key: engine-${{ env.ENGINE_REF }}-${{ hashFiles('patch/engine.py', 'patch/clear_site.cpp.part', 'patch/cookies.cpp.part', 'app/build.gradle.kts', 'pgo-profile/ladybird.proftext') }}
+          key: engine-${{ env.ENGINE_REF }}-${{ hashFiles('patch/**', 'app/build.gradle.kts', 'pgo-profile/ladybird.proftext') }}
 
       - name: Обновить список CT-логов
         working-directory: engine

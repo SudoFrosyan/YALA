@@ -1,0 +1,116 @@
+diff --git a/Libraries/LibWebView/HelperProcess.cpp b/Libraries/LibWebView/HelperProcess.cpp
+index 5e4f064..c5567cb 100644
+--- a/Libraries/LibWebView/HelperProcess.cpp
++++ b/Libraries/LibWebView/HelperProcess.cpp
+@@ -223,7 +223,12 @@ static ErrorOr<ChildIdentity> launch_helper_process(StringView server_name, Vect
+     // look the Browser up by name.
+     // NB: The helper is told to do without its half of the sandbox exactly when it is launched without the other half.
+     RefPtr<Core::ProcessLaunchSandbox> launch_sandbox;
+-    if (browser_options.disable_sandbox == DisableSandbox::Yes)
++    bool without_sandbox = browser_options.disable_sandbox == DisableSandbox::Yes;
++#if defined(AK_OS_ANDROID)
++    if (process_type == ProcessType::Compositor && getenv("LADYBIRD_UNSANDBOXED_GPU"))
++        without_sandbox = true;
++#endif
++    if (without_sandbox)
+         arguments.append("--disable-sandbox"sv);
+     else
+         launch_sandbox = TRY(Sandbox::prepare_launch(sandbox_policy));
+diff --git a/Libraries/LibWebView/Process.cpp b/Libraries/LibWebView/Process.cpp
+index 11a1518..0018688 100644
+--- a/Libraries/LibWebView/Process.cpp
++++ b/Libraries/LibWebView/Process.cpp
+@@ -339,6 +339,8 @@ static bool is_sandboxed_on_android(ProcessType type)
+ {
+     if (Application::browser_options().disable_sandbox == DisableSandbox::Yes)
+         return false;
++    if (type == ProcessType::Compositor && getenv("LADYBIRD_UNSANDBOXED_GPU"))
++        return false;
+     return type == ProcessType::WebContent || type == ProcessType::ImageDecoder || type == ProcessType::RequestServer || type == ProcessType::WebRTCClient
+         || type == ProcessType::MediaServer || type == ProcessType::VideoDecoderServer || type == ProcessType::Compositor
+         || type == ProcessType::AudioServer || type == ProcessType::CameraServer;
+diff --git a/Services/Compositor/BackingStoreFactory.cpp b/Services/Compositor/BackingStoreFactory.cpp
+index 2b51cb7..25a8d51 100644
+--- a/Services/Compositor/BackingStoreFactory.cpp
++++ b/Services/Compositor/BackingStoreFactory.cpp
+@@ -10,6 +10,10 @@
+ #include <Compositor/SkiaBackendContext.h>
+ #include <LibGfx/Bitmap.h>
+ #include <LibGfx/SharedImageBuffer.h>
++#if defined(AK_OS_ANDROID)
++#    include <core/SkCanvas.h>
++#    include <core/SkColor.h>
++#endif
+ 
+ #ifdef USE_VULKAN_DMABUF_IMAGES
+ #    include <AK/Array.h>
+@@ -205,6 +209,20 @@ ErrorOr<NewBackingStore> create_backing_store(RustFFI::StoreKind kind, Gfx::IntS
+     VERIFY_NOT_REACHED();
+ }
+ 
++#if defined(AK_OS_ANDROID)
++void warm_up_gpu_before_sandbox(RefPtr<Gfx::SkiaBackendContext> const& skia_backend_context)
++{
++    auto store = create_backing_store(RustFFI::StoreKind::SharedGpuImage, { 16, 16 }, skia_backend_context);
++    if (store.is_error()) {
++        warnln("Could not warm up the GPU before the sandbox: {}", store.error());
++        return;
++    }
++    store.value().surface->canvas().clear(SK_ColorBLACK);
++    store.value().surface->flush_and_submit();
++    warnln("Warmed up the GPU before the sandbox");
++}
++#endif
++
+ bool shared_image_buffer_is_in_use([[maybe_unused]] Gfx::SharedImageBuffer const& buffer)
+ {
+ #ifdef AK_OS_MACOS
+diff --git a/Services/Compositor/BackingStoreFactory.h b/Services/Compositor/BackingStoreFactory.h
+index b643cce..96fd0f7 100644
+--- a/Services/Compositor/BackingStoreFactory.h
++++ b/Services/Compositor/BackingStoreFactory.h
+@@ -42,4 +42,8 @@ ErrorOr<NewBackingStore> create_backing_store(RustFFI::StoreKind, Gfx::IntSize,
+ // presentation that has yet to import it.
+ bool shared_image_buffer_is_in_use(Gfx::SharedImageBuffer const&);
+ 
++#if defined(AK_OS_ANDROID)
++void warm_up_gpu_before_sandbox(RefPtr<Gfx::SkiaBackendContext> const&);
++#endif
++
+ }
+diff --git a/Services/Compositor/SandboxLinux.cpp b/Services/Compositor/SandboxLinux.cpp
+index 014299b..2b13ffe 100644
+--- a/Services/Compositor/SandboxLinux.cpp
++++ b/Services/Compositor/SandboxLinux.cpp
+@@ -7,6 +7,9 @@
+ #include <AK/String.h>
+ #include <Compositor/Sandbox.h>
+ #include <Compositor/SandboxPolicy.h>
++#if defined(AK_OS_ANDROID)
++#    include <Compositor/SkiaBackendContext.h>
++#endif
+ #include <LibSandbox/Sandbox.h>
+ #include <LibSandbox/Seccomp.h>
+ 
+@@ -15,6 +18,9 @@
+ #endif
+ 
+ namespace Compositor {
++#if defined(AK_OS_ANDROID)
++void warm_up_gpu_before_sandbox(RefPtr<Gfx::SkiaBackendContext> const&);
++#endif
+ 
+ ErrorOr<void> restrict_filesystem(StringView resource_root)
+ {
+@@ -47,7 +53,10 @@ ErrorOr<void> apply_sandbox(StringView, StringView, [[maybe_unused]] StringView
+     // The graphics allocator of an older phone is reached through HIDL, over /dev/hwbinder, which the first graphics
+     // buffer opens. Binder only maps a device into the process that opened it, and once the sandbox is in place the file
+     // broker opens files for us, so HIDL then fails to map it and ends the process. Allocate one here to open it first.
+-    Sandbox::prepare_android_graphics_buffers();
++    if (auto context = Gfx::SkiaBackendContext::the_main_thread_context()) {
++        Sandbox::prepare_android_graphics_buffers();
++        warm_up_gpu_before_sandbox(context);
++    }
+     Sandbox::open_android_binder();
+     Vector<Sandbox::PathRule> paths;
+     TRY(Sandbox::add_path_if_exists(paths, resource_root, Sandbox::PathRule::Access::ReadOnly));

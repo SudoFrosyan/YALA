@@ -23,7 +23,8 @@ class Tab(
     private var discardedState = -1L
     private var goingTo: String? = null
 
-    val label: String get() = title.ifBlank { url.ifBlank { "Новая вкладка" } }
+    val label: String get() = title.ifBlank { url.ifBlank { browser.getString(R.string.new_tab) } }
+    val readyImpl: WebViewImplementation? get() = view?.impl?.takeIf { it.isInitialized }
 
     fun ensureView(existingViewId: Long = -1): WebView {
         view?.let { return it }
@@ -37,7 +38,7 @@ class Tab(
         }
         view = created
         crashed = false
-        browser.sizeView(created)
+        browser.ui.sizeView(created)
         return created
     }
 
@@ -47,7 +48,7 @@ class Tab(
         isLoading = true
         progress = 10
         ensureView().loadURL(target)
-        browser.tabChanged(this)
+        browser.tabs.changed(this)
     }
 
     fun onFrameForTiming() {}
@@ -63,7 +64,7 @@ class Tab(
     private fun release() {
         val old = view ?: return
         view = null
-        browser.detach(old)
+        browser.ui.detach(old)
         old.dispose()
         isLoading = false
     }
@@ -79,7 +80,7 @@ class Tab(
         }
         isLoading = true
         progress = 30
-        browser.tabChanged(this)
+        browser.tabs.changed(this)
     }
 
     override fun onLoadFinish(url: String, isErrorPage: Boolean) {
@@ -90,22 +91,22 @@ class Tab(
         if (url != ERROR && url != BLANK)
             this.url = url
         if (!isErrorPage)
-            browser.pageVisited(this)
-        browser.tabChanged(this)
+            browser.tabs.visited(this)
+        browser.tabs.changed(this)
     }
 
     override fun onUrlChange(url: String) {
         if (url == ERROR || url == BLANK)
             return
         this.url = url
-        browser.tabChanged(this)
+        browser.tabs.changed(this)
     }
 
     override fun onTitleChange(title: String) {
         this.title = title
         if (!isLoading)
-            browser.pageVisited(this)
-        browser.tabChanged(this)
+            browser.tabs.visited(this)
+        browser.tabs.changed(this)
     }
 
     override fun onNavigationButtonsStateChanged(back: Boolean, forward: Boolean) {
@@ -122,10 +123,12 @@ class Tab(
     }
 
     override fun onNewWebView(activate: Boolean, pageIndex: Long): String? =
-        browser.openFromPage(this, activate, pageIndex)
+        browser.tabs.openFromPage(this, activate, pageIndex)
 
-    override fun onCloseRequested() = browser.closeLater(this)
-    override fun onActivateRequested() = browser.show(this)
+    override fun onCloseRequested() {
+        main.post { browser.tabs.close(this) }
+    }
+    override fun onActivateRequested() = browser.tabs.show(this)
 
     override fun onContextMenu(kind: Int, url: String?, x: Int, y: Int, hasImage: Boolean) =
         browser.dialogs.contextMenu(this, kind, url)
@@ -154,11 +157,12 @@ class Tab(
 
     override fun onDismissPasskeyPrompt() {}
     override fun onFindInPageResult(currentIndex: Int, totalMatches: Int) {
-        browser.findResult(this, currentIndex, totalMatches)
+        if (browser.tabs.active === this)
+            browser.ui.findBar.result(currentIndex, totalMatches)
     }
-    override fun onFullscreenWindow(enter: Boolean) = browser.fullscreen(this, enter)
+    override fun onFullscreenWindow(enter: Boolean) = browser.ui.fullscreen(this, enter)
     override fun onFullScreenshot(requestId: Long, path: String?) {}
-    override fun onSearchText(text: String) = browser.searchInNewTab(text)
+    override fun onSearchText(text: String) = browser.tabs.searchInNewTab(text)
     override fun onPageContent(requestId: Long, url: String?, manifestUrl: String?, title: String?, html: String?) {}
     override fun onTranslationStateChange(state: TranslationState) {}
 
@@ -169,15 +173,15 @@ class Tab(
         isLoading = false
         val old = view ?: return
         view = null
-        browser.detach(old)
+        browser.ui.detach(old)
         main.post { old.dispose() }
-        browser.tabCrashed(this)
+        browser.tabs.crashed(this)
     }
 
     override fun onDiscardRequested() {
         main.post {
-            val impl = view?.impl?.takeIf { it.isInitialized } ?: return@post
-            if (browser.isActive(this)) {
+            val impl = readyImpl ?: return@post
+            if (browser.tabs.active === this) {
                 impl.declineDiscard()
                 return@post
             }

@@ -1,0 +1,30 @@
+diff --git a/Libraries/LibWebView/CookieJar.cpp b/Libraries/LibWebView/CookieJar.cpp
+index 90dd806..62b8a58 100644
+--- a/Libraries/LibWebView/CookieJar.cpp
++++ b/Libraries/LibWebView/CookieJar.cpp
+@@ -1,3 +1,4 @@
++#include <stdlib.h>
+ /*
+  * Copyright (c) 2021-2026, Tim Flynn <trflynn89@ladybird.org>
+  * Copyright (c) 2022, the SerenityOS developers.
+@@ -213,7 +214,10 @@ String CookieJar::get_cookie(URL::URL const& url, HTTP::Cookie::Source source, O
+ {
+     m_transient_storage.purge_expired_cookies();
+ 
+-    auto cookie_list = get_matching_cookies(url, source, partition_key_for(url, context), same_site_context);
++    auto partition_key = partition_key_for(url, context);
++    if (!partition_key.is_empty() && getenv("LADYBIRD_BLOCK_THIRD_PARTY_COOKIES"))
++        return {};
++    auto cookie_list = get_matching_cookies(url, source, partition_key, same_site_context);
+ 
+     // 6. Serialize the cookie-list into a cookie-string by processing each cookie in the cookie-list in order:
+     StringBuilder builder;
+@@ -245,6 +249,8 @@ void CookieJar::set_cookie(URL::URL const& url, HTTP::Cookie::ParsedCookie const
+ Optional<HTTP::Cookie::Cookie> CookieJar::set_cookie_and_return_it(URL::URL const& url, HTTP::Cookie::ParsedCookie const& parsed_cookie, HTTP::Cookie::Source source, Optional<HTTP::Cookie::PartitionContext> const& context, HTTP::Cookie::SameSiteContext same_site_context)
+ {
+     // 1. A user agent MAY ignore a received cookie in its entirety. See Section 5.3.
++    if (getenv("LADYBIRD_BLOCK_THIRD_PARTY_COOKIES") && !partition_key_for(url, context).is_empty())
++        return {};
+ 
+     // 2. If cookie-name is empty and cookie-value is empty, abort this algorithm and ignore the cookie entirely.
+     if (parsed_cookie.name.is_empty() && parsed_cookie.value.is_empty())

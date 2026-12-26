@@ -1,0 +1,88 @@
+diff --git a/Libraries/LibGfx/Rust/src/system_fonts/shared_font_provider.rs b/Libraries/LibGfx/Rust/src/system_fonts/shared_font_provider.rs
+index 8e408ef..55c638f 100644
+--- a/Libraries/LibGfx/Rust/src/system_fonts/shared_font_provider.rs
++++ b/Libraries/LibGfx/Rust/src/system_fonts/shared_font_provider.rs
+@@ -165,12 +165,44 @@ impl<Server: FontServer> SharedFontProvider<Server> {
+     }
+ }
+ 
++fn is_hidden(name: &Utf16FlyString) -> bool {
++    if std::env::var_os("LADYBIRD_HIDE_FONTS").is_none() {
++        return false;
++    }
++    let name = String::from_utf16_lossy(&name.to_utf16()).to_ascii_lowercase();
++    let standard_prefixes = ["roboto", "noto", "droid", "sans-serif", "serif"];
++    let standard_names = [
++        "monospace",
++        "cursive",
++        "casual",
++        "fantasy",
++        "system-ui",
++        "arial",
++        "helvetica",
++        "times",
++        "times new roman",
++        "courier",
++        "courier new",
++        "verdana",
++        "georgia",
++        "tahoma",
++        "dancing script",
++        "coming soon",
++        "cutive mono",
++        "carrois gothic sc",
++    ];
++    !standard_prefixes.iter().any(|prefix| name.starts_with(prefix)) && !standard_names.contains(&name.as_str())
++}
++
+ impl<Server: FontServer> SystemFontProvider for SharedFontProvider<Server> {
+     fn typeface(&self, family: &Utf16FlyString, style: FfiFaceStyle) -> Option<Arc<Typeface>> {
+         let mut state = self.state();
+         if let Some(typeface) = state.resource_fonts.typeface(family, style) {
+             return Some(typeface);
+         }
++        if is_hidden(family) {
++            return None;
++        }
+         if let Some(face) = self.catalog.match_style(family, style) {
+             return self.load_catalog_face(&mut state, &face);
+         }
+@@ -181,7 +213,7 @@ impl<Server: FontServer> SystemFontProvider for SharedFontProvider<Server> {
+         let state = self.state();
+         let mut faces = state.resource_fonts.faces_of_family(family);
+         for face in self.catalog.faces_of_family(family) {
+-            if !matches!(state.typefaces.get(&face.face_id), Some(None)) {
++            if !is_hidden(family) && !matches!(state.typefaces.get(&face.face_id), Some(None)) {
+                 faces.push((face.style, FamilyFace::Listed(self.identifier_of(face.face_id))));
+             }
+         }
+@@ -189,7 +221,8 @@ impl<Server: FontServer> SystemFontProvider for SharedFontProvider<Server> {
+     }
+ 
+     fn has_family(&self, family: &Utf16FlyString) -> bool {
+-        self.state().resource_fonts.has_family(family) || self.catalog.faces_of_family(family).next().is_some()
++        self.state().resource_fonts.has_family(family)
++            || (!is_hidden(family) && self.catalog.faces_of_family(family).next().is_some())
+     }
+ 
+     fn typeface_by_id(&self, identifier: FfiSystemFontIdentifier) -> Option<Arc<Typeface>> {
+@@ -209,6 +242,9 @@ impl<Server: FontServer> SystemFontProvider for SharedFontProvider<Server> {
+     }
+ 
+     fn typeface_by_local_name(&self, name: &Utf16FlyString) -> Option<Arc<Typeface>> {
++        if is_hidden(name) {
++            return None;
++        }
+         let mut state = self.state();
+         self.load_brokered_font(&mut state, self.server.match_local_font(name))
+     }
+@@ -219,6 +255,9 @@ impl<Server: FontServer> SystemFontProvider for SharedFontProvider<Server> {
+     }
+ 
+     fn resolve_family(&self, family: &Utf16FlyString, weight: u16, slope: u8) -> Option<Utf16FlyString> {
++        if is_hidden(family) {
++            return None;
++        }
+         self.state()
+             .resolved_families
+             .entry((family.clone(), weight, slope))

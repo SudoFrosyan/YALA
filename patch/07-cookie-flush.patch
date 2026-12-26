@@ -1,0 +1,13 @@
+diff --git a/Libraries/LibWebView/CookieJar.cpp b/Libraries/LibWebView/CookieJar.cpp
+index 6bfe3ff..90dd806 100644
+--- a/Libraries/LibWebView/CookieJar.cpp
++++ b/Libraries/LibWebView/CookieJar.cpp
+@@ -25,7 +25,7 @@ namespace WebView {
+ // For updates to the "Cookies: HTTP State Management Mechanism" RFC, see:
+ // https://datatracker.ietf.org/doc/draft-ietf-httpbis-rfc6265bis/history/
+ 
+-static constexpr auto DATABASE_SYNCHRONIZATION_TIMER = AK::Duration::from_seconds(30);
++static constexpr auto DATABASE_SYNCHRONIZATION_TIMER = AK::Duration::from_seconds(5);
+ 
+ static constexpr u32 COOKIES_SCHEMA_BASELINE_VERSION = 1u;
+ static constexpr u32 COOKIES_SCHEMA_PARTITION_KEY_VERSION = 2u;

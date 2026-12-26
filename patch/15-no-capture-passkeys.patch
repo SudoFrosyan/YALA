@@ -1,0 +1,48 @@
+diff --git a/Libraries/LibWeb/HTML/Navigator.idl b/Libraries/LibWeb/HTML/Navigator.idl
+index 1f780c2..4813454 100644
+--- a/Libraries/LibWeb/HTML/Navigator.idl
++++ b/Libraries/LibWeb/HTML/Navigator.idl
+@@ -33,7 +33,7 @@ interface Navigator {
+     [SecureContext] undefined webkitGetUserMedia(MediaStreamConstraints constraints, NavigatorUserMediaSuccessCallback successCallback, NavigatorUserMediaErrorCallback errorCallback);
+ 
+     // https://w3c.github.io/webappsec-credential-management/#framework-credential-management
+-    [SecureContext, SameObject] readonly attribute CredentialsContainer credentials;
++    [SecureContext, SameObject, Experimental] readonly attribute CredentialsContainer credentials;
+ 
+     // https://w3c.github.io/battery/
+     [SecureContext, Experimental] Promise<BatteryManager> getBattery();
+diff --git a/Libraries/LibWeb/MediaCapture/MediaDevices.idl b/Libraries/LibWeb/MediaCapture/MediaDevices.idl
+index ec509fd..7196574 100644
+--- a/Libraries/LibWeb/MediaCapture/MediaDevices.idl
++++ b/Libraries/LibWeb/MediaCapture/MediaDevices.idl
+@@ -9,5 +9,5 @@ interface MediaDevices : EventTarget {
+     [CreatesPromise, ImplementedIn=Rust] Promise<MediaStream> getUserMedia(optional MediaStreamConstraints constraints = {});
+ 
+     // https://w3c.github.io/mediacapture-screen-share/#mediadevices-additions
+-    [CreatesPromise, ImplementedIn=Rust] Promise<MediaStream> getDisplayMedia(optional DisplayMediaStreamOptions options = {});
++    [CreatesPromise, ImplementedIn=Rust, Experimental] Promise<MediaStream> getDisplayMedia(optional DisplayMediaStreamOptions options = {});
+ };
+diff --git a/Libraries/LibWeb/WebAuthentication/PublicKeyCredential.idl b/Libraries/LibWeb/WebAuthentication/PublicKeyCredential.idl
+index 2c67627..2a0ee25 100644
+--- a/Libraries/LibWeb/WebAuthentication/PublicKeyCredential.idl
++++ b/Libraries/LibWeb/WebAuthentication/PublicKeyCredential.idl
+@@ -1,5 +1,5 @@
+ // https://w3c.github.io/webauthn/#publickeycredential
+-[SecureContext, Exposed=Window, ImplementedIn=Rust]
++[SecureContext, Exposed=Window, ImplementedIn=Rust, Experimental]
+ interface PublicKeyCredential : Credential {
+     [SameObject] readonly attribute ArrayBuffer rawId;
+     // NB: The response is an object of an interface that inherits from AuthenticatorResponse.
+diff --git a/UI/Android/build-native.sh b/UI/Android/build-native.sh
+index 74a19a5..149d6d2 100755
+--- a/UI/Android/build-native.sh
++++ b/UI/Android/build-native.sh
+@@ -37,7 +37,7 @@ if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
+         "-DCMAKE_CXX_FLAGS=-std=c++23${LADYBIRD_ANDROID_PGO:+ -fprofile-use=$LADYBIRD_ANDROID_PGO -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date -Wno-backend-plugin}"
+ fi
+ 
+-HELPERS=$(sed -n '/^set(ladybird_helper_processes/,/^)/p' Meta/CMake/ladybird_helper_processes.cmake | grep -v '[()]' | tr -d ' ')
++HELPERS=$(sed -n '/^set(ladybird_helper_processes/,/^)/p' Meta/CMake/ladybird_helper_processes.cmake | grep -v '[()]' | grep -v ScreenCaptureServer | tr -d ' ')
+ ninja -C "$BUILD_DIR" ladybird ladybird_launcher $HELPERS
+ 
+ # The helpers are already in UI/Android/build/helpers/$ABI. The libraries go next to them in the APK.

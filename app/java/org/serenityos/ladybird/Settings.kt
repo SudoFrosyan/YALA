@@ -125,27 +125,27 @@ class Settings(context: Context) {
     }
 }
 
-enum class ClearOnExit(val title: String) {
-    OFF("выключена"),
-    ALL("всё"),
-    EXCEPT("кроме выбранных"),
+enum class ClearOnExit(val title: Int) {
+    OFF(R.string.clear_off),
+    ALL(R.string.clear_all),
+    EXCEPT(R.string.clear_except),
 }
 
-enum class WebRtc(val title: String, val about: String) {
-    HIDE_IP("без IP", "Сайты не узнают твой адрес: соединение только через TURN-серверы. Часть звонков может не работать"),
-    NORMAL("обычный", "Звонки работают везде, но сайт может узнать внешний IP (при VPN — адрес VPN)"),
-    OFF("выключен", "Сайты не могут создать ни одного WebRTC-соединения"),
+enum class WebRtc(val title: Int, val about: Int) {
+    HIDE_IP(R.string.webrtc_hide_ip, R.string.webrtc_hide_ip_about),
+    NORMAL(R.string.webrtc_normal, R.string.webrtc_normal_about),
+    OFF(R.string.webrtc_off, R.string.webrtc_off_about),
 }
 
-enum class Fingerprint(val title: String, val example: String, val accepts: (String) -> Boolean) {
-    USER_AGENT("User-Agent", "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
+enum class Fingerprint(val title: Int, val example: String, val accepts: (String) -> Boolean) {
+    USER_AGENT(R.string.fp_user_agent, "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
         { isAscii(it) }),
-    LANGUAGES("Языки", "en-US,en", { Regex("[A-Za-z0-9, -]+").matches(it) }),
-    TIMEZONE("Часовой пояс", "Europe/Berlin", { it in TimeZone.getAvailableIDs() }),
-    CORES("Ядра процессора", "8", { (it.toIntOrNull() ?: 0) in 1..128 }),
-    SCREEN("Экран, ширина x высота", "412x915", { Regex("[1-9][0-9]{2,3}x[1-9][0-9]{2,3}").matches(it) }),
-    GL_VENDOR("WebGL: производитель", "Qualcomm", { isAscii(it) }),
-    GL_RENDERER("WebGL: видеочип", "Adreno (TM) 650", { isAscii(it) }),
+    LANGUAGES(R.string.fp_languages, "en-US,en", { Regex("[A-Za-z0-9, -]+").matches(it) }),
+    TIMEZONE(R.string.fp_timezone, "Europe/Berlin", { it in TimeZone.getAvailableIDs() }),
+    CORES(R.string.fp_cores, "8", { (it.toIntOrNull() ?: 0) in 1..128 }),
+    SCREEN(R.string.fp_screen, "412x915", { Regex("[1-9][0-9]{2,3}x[1-9][0-9]{2,3}").matches(it) }),
+    GL_VENDOR(R.string.fp_gl_vendor, "Qualcomm", { isAscii(it) }),
+    GL_RENDERER(R.string.fp_gl_renderer, "Adreno (TM) 650", { isAscii(it) }),
 }
 
 private fun isAscii(value: String) = value.all { it.code in 32..126 }

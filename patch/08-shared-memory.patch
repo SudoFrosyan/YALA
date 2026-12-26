@@ -1,0 +1,35 @@
+diff --git a/Libraries/LibCore/Rust/src/anonymous_buffer.rs b/Libraries/LibCore/Rust/src/anonymous_buffer.rs
+index 76a1aee..16dd445 100644
+--- a/Libraries/LibCore/Rust/src/anonymous_buffer.rs
++++ b/Libraries/LibCore/Rust/src/anonymous_buffer.rs
+@@ -306,7 +306,7 @@ mod platform {
+             Access::ReadWrite => libc::PROT_READ | libc::PROT_WRITE,
+         };
+         // SAFETY: This maps an open file wherever the system chooses.
+-        let address = unsafe {
++        let mut address = unsafe {
+             libc::mmap(
+                 std::ptr::null_mut(),
+                 size,
+@@ -316,6 +316,21 @@ mod platform {
+                 0,
+             )
+         };
++        if address == libc::MAP_FAILED
++            && matches!(access, Access::ReadOnly)
++            && io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
++        {
++            address = unsafe {
++                libc::mmap(
++                    std::ptr::null_mut(),
++                    size,
++                    protection,
++                    libc::MAP_PRIVATE,
++                    file.as_raw_fd(),
++                    0,
++                )
++            };
++        }
+         if address == libc::MAP_FAILED {
+             return Err(io::Error::last_os_error());
+         }

@@ -6,10 +6,9 @@ import android.hardware.biometrics.BiometricManager.Authenticators
 import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
 import android.os.SystemClock
-import android.view.Gravity
+import android.view.View
 import android.view.Window
 import android.view.WindowManager
-import android.widget.LinearLayout
 
 class AppLock(private val activity: Activity, private val enabled: () -> Boolean) {
     private var cover: Dialog? = null
@@ -51,18 +50,8 @@ class AppLock(private val activity: Activity, private val enabled: () -> Boolean
 
     private fun show() {
         if (cover == null) {
-            val palette = Palette(activity.isNight)
-            val root = LinearLayout(activity).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setBackgroundColor(palette.background)
-                addView(activity.label("Разблокировать", 17f, palette.text).apply {
-                    background = activity.rounded(palette.field, 14)
-                    setPadding(activity.dp(24), activity.dp(14), activity.dp(24), activity.dp(14))
-                    isClickable = true
-                    setOnClickListener { ask() }
-                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            }
+            val root = activity.layoutInflater.inflate(R.layout.lock, null)
+            root.findViewById<View>(R.id.unlock).setOnClickListener { ask() }
             cover = Dialog(activity, android.R.style.Theme_DeviceDefault_DayNight).apply {
                 window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 setContentView(root)
@@ -85,7 +74,7 @@ class AppLock(private val activity: Activity, private val enabled: () -> Boolean
         val signal = CancellationSignal()
         prompting = signal
         BiometricPrompt.Builder(activity)
-            .setTitle("Браузер закрыт")
+            .setTitle(activity.getString(R.string.lock_title))
             .setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK or Authenticators.DEVICE_CREDENTIAL)
             .build()
             .authenticate(signal, activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {

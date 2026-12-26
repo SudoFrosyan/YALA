@@ -10,7 +10,6 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import android.widget.EditText
-import android.widget.Toast
 
 class PageDialogs(private val browser: LadybirdActivity) {
     private var filePickerTab: Tab? = null
@@ -19,20 +18,20 @@ class PageDialogs(private val browser: LadybirdActivity) {
         val view = tab.view ?: return
         val items = mutableListOf<Pair<String, () -> Unit>>()
         if (kind == WebViewImplementation.CONTEXT_MENU_EDITABLE) {
-            items.add("Вставить" to { view.impl.paste() })
+            items.add(browser.getString(R.string.paste) to { view.impl.paste() })
             val selected = url
             if (!selected.isNullOrEmpty())
-                items.add("Копировать" to { browser.copyText(selected) })
-            items.add("Выделить всё" to { view.impl.selectAll() })
+                items.add(browser.getString(R.string.copy) to { browser.copyText(selected) })
+            items.add(browser.getString(R.string.select_all) to { view.impl.selectAll() })
             if (view.autofill.canRequest)
-                items.add("Автозаполнение" to { view.autofill.request() })
+                items.add(browser.getString(R.string.autofill) to { view.autofill.request() })
         } else if (url != null && kind != WebViewImplementation.CONTEXT_MENU_PAGE) {
-            items.add("Открыть в новой вкладке" to { browser.openInNewTab(url, tab) })
-            items.add("Открыть в приватной" to { browser.openInNewTab(url, tab, true) })
-            items.add("Открыть в другом приложении" to { browser.links.openOutside(url) })
-            items.add("Скачать" to { askDownload(url, "", "", tab.url) })
-            items.add("Копировать ссылку" to { browser.copyText(url) })
-            items.add("Поделиться" to {
+            items.add(browser.getString(R.string.open_new_tab) to { browser.tabs.openInNewTab(url, tab) })
+            items.add(browser.getString(R.string.open_private) to { browser.tabs.openInNewTab(url, tab, true) })
+            items.add(browser.getString(R.string.menu_open_outside) to { browser.links.openOutside(url) })
+            items.add(browser.getString(R.string.download) to { askDownload(url, "", "", tab.url) })
+            items.add(browser.getString(R.string.copy_link) to { browser.copyText(url) })
+            items.add(browser.getString(R.string.share) to {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
                 browser.startActivity(Intent.createChooser(send, null))
             })
@@ -47,34 +46,34 @@ class PageDialogs(private val browser: LadybirdActivity) {
     private fun askDownload(url: String, disposition: String, mimeType: String, referrer: String) {
         val name = Downloads.fileName(url, disposition, mimeType)
         AlertDialog.Builder(browser)
-            .setTitle("Скачать $name?")
-            .setPositiveButton("Скачать") { _, _ ->
+            .setTitle(browser.getString(R.string.download_question, name))
+            .setPositiveButton(R.string.download) { _, _ ->
                 try {
                     browser.downloads.start(url, name, mimeType, WebViewImplementation.userAgent(true), referrer)
-                    Toast.makeText(browser, "Загрузка началась", Toast.LENGTH_SHORT).show()
+                    browser.toast(browser.getString(R.string.download_started))
                 } catch (e: Exception) {
-                    Toast.makeText(browser, "Не удалось скачать: ${e.message}", Toast.LENGTH_LONG).show()
+                    browser.toast(browser.getString(R.string.download_failed_because, e.message.orEmpty()), long = true)
                 }
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
     fun pageAlert(tab: Tab, message: String) {
-        if (!browser.isActive(tab)) {
+        if (!(browser.tabs.active === tab)) {
             tab.view?.impl?.alertClosed()
             return
         }
         AlertDialog.Builder(browser)
             .setTitle(Store.siteOf(tab.url))
             .setMessage(message)
-            .setPositiveButton("OK", null)
+            .setPositiveButton(R.string.ok, null)
             .setOnDismissListener { tab.view?.impl?.alertClosed() }
             .show()
     }
 
     fun pageConfirm(tab: Tab, message: String) {
-        if (!browser.isActive(tab)) {
+        if (!(browser.tabs.active === tab)) {
             tab.view?.impl?.confirmClosed(false)
             return
         }
@@ -82,14 +81,14 @@ class PageDialogs(private val browser: LadybirdActivity) {
         AlertDialog.Builder(browser)
             .setTitle(Store.siteOf(tab.url))
             .setMessage(message)
-            .setPositiveButton("OK") { _, _ -> accepted = true }
-            .setNegativeButton("Отмена", null)
+            .setPositiveButton(R.string.ok) { _, _ -> accepted = true }
+            .setNegativeButton(R.string.cancel, null)
             .setOnDismissListener { tab.view?.impl?.confirmClosed(accepted) }
             .show()
     }
 
     fun pagePrompt(tab: Tab, message: String, default: String) {
-        if (!browser.isActive(tab)) {
+        if (!(browser.tabs.active === tab)) {
             tab.view?.impl?.promptClosed(null)
             return
         }
@@ -102,8 +101,8 @@ class PageDialogs(private val browser: LadybirdActivity) {
         AlertDialog.Builder(browser)
             .setTitle(title)
             .setView(input)
-            .setPositiveButton("OK") { _, _ -> result = input.text.toString() }
-            .setNegativeButton("Отмена", null)
+            .setPositiveButton(R.string.ok) { _, _ -> result = input.text.toString() }
+            .setNegativeButton(R.string.cancel, null)
             .setOnDismissListener { answer(result) }
             .show()
     }
@@ -122,7 +121,7 @@ class PageDialogs(private val browser: LadybirdActivity) {
     }
 
     fun pageColor(tab: Tab, color: Int) {
-        askText("Цвет (#RRGGBB)", "#%06x".format(color and 0xffffff)) { text ->
+        askText(browser.getString(R.string.color_title), "#%06x".format(color and 0xffffff)) { text ->
             val picked = text?.let { runCatching { android.graphics.Color.parseColor(it.trim()) }.getOrNull() }
             tab.view?.impl?.colorPickerClosed(picked)
         }
@@ -130,7 +129,7 @@ class PageDialogs(private val browser: LadybirdActivity) {
 
     fun pageDate(tab: Tab, type: String, value: String) {
         if (type != "date") {
-            askText("Значение поля ($type)", value) { tab.view?.impl?.datePickerClosed(it) }
+            askText(browser.getString(R.string.field_value, type), value) { tab.view?.impl?.datePickerClosed(it) }
             return
         }
         val initial = runCatching { java.time.LocalDate.parse(value) }.getOrDefault(java.time.LocalDate.now())

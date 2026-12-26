@@ -2,51 +2,28 @@ package org.serenityos.ladybird
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.Context
 import android.content.res.Configuration
-import android.graphics.drawable.GradientDrawable
-import android.text.TextUtils
-import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
-
-class Palette(val dark: Boolean) {
-    val background = if (dark) 0xff111113.toInt() else 0xffffffff.toInt()
-    val field = if (dark) 0xff232327.toInt() else 0xfff0f0f3.toInt()
-    val text = if (dark) 0xffececef.toInt() else 0xff111113.toInt()
-    val muted = if (dark) 0xff94949c.toInt() else 0xff6b6b73.toInt()
-}
+import android.widget.Toast
 
 val Activity.isNight: Boolean
     get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
 fun Activity.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-fun Activity.rounded(fill: Int, radius: Int, stroke: Int? = null): GradientDrawable = GradientDrawable().apply {
-    cornerRadius = dp(radius).toFloat()
-    setColor(fill)
-    if (stroke != null)
-        setStroke(dp(2), stroke)
+fun Context.toast(message: CharSequence, long: Boolean = false) {
+    Toast.makeText(this, message, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
 }
 
-fun Activity.label(value: String, size: Float, color: Int): TextView = TextView(this).apply {
-    text = value
-    textSize = size
-    setTextColor(color)
-    maxLines = 1
-    ellipsize = TextUtils.TruncateAt.END
-}
-
-fun Activity.symbol(value: String, palette: Palette, action: () -> Unit): TextView = label(value, 20f, palette.text).apply {
-    gravity = Gravity.CENTER
-    minWidth = dp(44)
-    minHeight = dp(44)
-    isClickable = true
-    setOnClickListener { action() }
+fun Activity.matchSystemBars() {
+    val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+    window.insetsController?.setSystemBarsAppearance(if (isNight) 0 else light, light)
 }
 
 class Row(
@@ -59,62 +36,47 @@ class Row(
 class ListView(val root: View, val fill: () -> Unit)
 
 fun Activity.listView(title: String, rows: () -> List<Row>, footer: String? = null, onFooter: (() -> Unit)? = null): ListView {
-    val palette = Palette(isNight)
-    val root = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setBackgroundColor(palette.background)
-    }
+    val root = layoutInflater.inflate(R.layout.list_screen, null)
     root.setOnApplyWindowInsetsListener { view, insets ->
         val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
         view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
         WindowInsets.CONSUMED
     }
-    root.addView(label(title, 20f, palette.text).apply { setPadding(dp(20), dp(16), dp(20), dp(12)) })
-    val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    root.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    root.findViewById<TextView>(R.id.title).text = title
+    val empty = root.findViewById<View>(R.id.empty)
+    val list = root.findViewById<LinearLayout>(R.id.rows)
 
     fun fill() {
         list.removeAllViews()
         val items = rows()
-        if (items.isEmpty())
-            list.addView(label("Пусто", 15f, palette.muted).apply { setPadding(dp(20), dp(12), dp(20), dp(12)) })
+        empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         for (item in items) {
-            val line = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(20), dp(8), dp(8), dp(8))
-            }
-            val texts = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                isClickable = true
-                setOnClickListener { item.open() }
-                addView(label(item.title, 16f, palette.text))
-                if (item.subtitle.isNotEmpty())
-                    addView(label(item.subtitle, 13f, palette.muted).apply { maxLines = 3 })
-            }
-            line.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            val remove = item.remove
-            if (remove != null)
-                line.addView(symbol("✕", palette) {
-                    remove()
+            val line = layoutInflater.inflate(R.layout.list_row, list, false)
+            line.findViewById<TextView>(R.id.title).text = item.title
+            val subtitle = line.findViewById<TextView>(R.id.subtitle)
+            subtitle.text = item.subtitle
+            subtitle.visibility = if (item.subtitle.isEmpty()) View.GONE else View.VISIBLE
+            line.findViewById<View>(R.id.texts).setOnClickListener { item.open() }
+            val remove = line.findViewById<View>(R.id.remove)
+            val action = item.remove
+            if (action == null) {
+                remove.visibility = View.GONE
+            } else {
+                remove.setOnClickListener {
+                    action()
                     fill()
-                })
+                }
+            }
             list.addView(line)
         }
     }
     fill()
 
     if (footer != null && onFooter != null) {
-        val button = label(footer, 16f, palette.text).apply {
-            gravity = Gravity.CENTER
-            background = rounded(palette.field, 14)
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            isClickable = true
-            setOnClickListener { onFooter() }
-        }
-        val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        params.setMargins(dp(16), dp(8), dp(16), dp(12))
-        root.addView(button, params)
+        val button = root.findViewById<TextView>(R.id.footer)
+        button.text = footer
+        button.visibility = View.VISIBLE
+        button.setOnClickListener { onFooter() }
     }
 
     return ListView(root, ::fill)

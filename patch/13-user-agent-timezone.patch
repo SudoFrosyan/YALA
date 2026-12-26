@@ -1,0 +1,35 @@
+diff --git a/UI/Android/src/main/cpp/HubConnection.cpp b/UI/Android/src/main/cpp/HubConnection.cpp
+index 6a994c1..62efa1f 100644
+--- a/UI/Android/src/main/cpp/HubConnection.cpp
++++ b/UI/Android/src/main/cpp/HubConnection.cpp
+@@ -121,6 +121,8 @@ ErrorOr<NonnullRefPtr<HubConnection>> HubConnection::launch(ByteString const& na
+         arguments.append("--force-cpu-painting"sv);
+     if (getenv("LADYBIRD_DEVTOOLS"))
+         arguments.append("--devtools"sv);
++    if (auto const* time_zone = getenv("LADYBIRD_TIMEZONE"))
++        arguments.append(ByteString::formatted("--default-time-zone={}", time_zone));
+     arguments.extend(move(extra_arguments));
+ 
+     Core::ProcessSpawnOptions spawn_options {
+diff --git a/UI/Android/src/main/cpp/WebViewImplementationNativeJNI.cpp b/UI/Android/src/main/cpp/WebViewImplementationNativeJNI.cpp
+index 7558999..64e936b 100644
+--- a/UI/Android/src/main/cpp/WebViewImplementationNativeJNI.cpp
++++ b/UI/Android/src/main/cpp/WebViewImplementationNativeJNI.cpp
+@@ -17,6 +17,8 @@
+ #include <LibWebCommon/Loader/UserAgent.h>
+ #include <LibWebView/SearchEngine.h>
+ #include <LibWebView/URL.h>
++#include <stdlib.h>
++#include <string.h>
+ #include <android/bitmap.h>
+ #include <android/native_window_jni.h>
+ #include <jni.h>
+@@ -154,6 +156,8 @@ static constexpr auto desktop_user_agent = "Mozilla/5.0 (X11; Linux x86_64) " EN
+ 
+ static StringView user_agent_for(bool mobile)
+ {
++    if (auto const* user_agent = getenv("LADYBIRD_USER_AGENT"))
++        return StringView { user_agent, strlen(user_agent) };
+     return mobile ? mobile_user_agent : desktop_user_agent;
+ }
+ 

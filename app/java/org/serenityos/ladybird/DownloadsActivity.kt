@@ -1,43 +1,38 @@
 package org.serenityos.ladybird
 
-import android.widget.Toast
-
 class DownloadsActivity : ScreenActivity() {
-    override val heading = "Загрузки"
+    override val heading = R.string.downloads_title
     override val refreshMillis = 1000L
 
     override fun rows(): List<Row> {
-        val running = browser.engineDownloads.map { (id, d) ->
-            val done = Downloads.size(d.bytes)
-            val size = if (d.total > 0) "$done из ${Downloads.size(d.total)}" else done
+        val running = browser.transfers.running.map { (id, d) ->
+            val size = if (d.total > 0) progress(d.bytes, d.total) else Downloads.size(this, d.bytes)
             Row(
                 d.name,
-                if (d.paused) "Пауза, нажми чтобы продолжить · $size" else size,
-                open = { if (d.paused) browser.resumeDownload(id) },
-                remove = {
-                    browser.cancelDownload(id)
-                },
+                if (d.paused) getString(R.string.download_paused, size) else size,
+                open = { if (d.paused) browser.transfers.resume(id) },
+                remove = { browser.transfers.cancel(id) },
             )
         }
         val others = browser.downloads.entries.map { entry ->
             val state = browser.downloads.state(entry)
             val subtitle = when {
-                state == null -> "Файл удалён"
-                state.failed -> "Ошибка загрузки"
-                state.done -> "Готово"
-                state.total > 0 -> "${Downloads.size(state.bytes)} из ${Downloads.size(state.total)}"
-                else -> Downloads.size(state.bytes)
+                state == null -> getString(R.string.file_removed)
+                state.failed -> getString(R.string.download_failed)
+                state.done -> getString(R.string.download_done)
+                state.total > 0 -> progress(state.bytes, state.total)
+                else -> Downloads.size(this, state.bytes)
             }
             Row(
                 entry.name,
                 subtitle,
                 open = {
                     if (state?.done == true && !browser.downloads.open(entry))
-                        Toast.makeText(this, "Нечем открыть файл", Toast.LENGTH_SHORT).show()
+                        toast(getString(R.string.nothing_opens_file))
                 },
                 remove = {
                     if (state?.done == true)
-                        confirm("Удалить файл ${entry.name}?") { browser.downloads.delete(entry) }
+                        confirm(getString(R.string.delete_file_question, entry.name)) { browser.downloads.delete(entry) }
                     else
                         browser.downloads.delete(entry)
                 },
@@ -45,4 +40,7 @@ class DownloadsActivity : ScreenActivity() {
         }
         return running + others
     }
+
+    private fun progress(bytes: Long, total: Long) =
+        getString(R.string.size_of, Downloads.size(this, bytes), Downloads.size(this, total))
 }

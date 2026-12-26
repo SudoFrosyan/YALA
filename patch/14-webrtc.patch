@@ -1,0 +1,30 @@
+diff --git a/Libraries/LibWeb/WebRTC/RTCPeerConnection.cpp b/Libraries/LibWeb/WebRTC/RTCPeerConnection.cpp
+index eeeb39c..ce2a879 100644
+--- a/Libraries/LibWeb/WebRTC/RTCPeerConnection.cpp
++++ b/Libraries/LibWeb/WebRTC/RTCPeerConnection.cpp
+@@ -41,6 +41,7 @@
+ #include <LibWeb/WebRTC/RTCSessionDescription.h>
+ #include <LibWeb/WebRTC/WebRTCAgent.h>
+ #include <LibWebRTCClient/Client.h>
++#include <stdlib.h>
+ 
+ namespace Web::WebRTC {
+ 
+@@ -95,11 +96,17 @@ static String serialize_configuration_for_helper(RTCConfiguration const& configu
+     // https://datatracker.ietf.org/doc/html/draft-ietf-mmusic-mdns-ice-candidates#section-3.1
+     auto may_capture = PermissionsAPI::permission_state(Web::Permissions::PermissionName::Microphone) == PermissionsAPI::PermissionState::Granted;
+     config.set("host_candidates"sv, may_capture ? "exposed"sv : "obfuscated"sv);
++    if (getenv("LADYBIRD_WEBRTC_HIDE_IP")) {
++        config.set("ice_transport_policy"sv, "relay"sv);
++        config.set("host_candidates"sv, "obfuscated"sv);
++    }
+     return config.serialized();
+ }
+ 
+ WebIDL::ExceptionOr<GC::Ref<RTCPeerConnection>> RTCPeerConnection::create_for_constructor(HTML::EnvironmentSettingsObject& settings_object, RTCConfiguration const& configuration)
+ {
++    if (getenv("LADYBIRD_DISABLE_WEBRTC"))
++        return WebIDL::OperationError::create("WebRTC is turned off"_utf16);
+     if (!WebRTCAgent::the().is_ready())
+         return WebIDL::OperationError::create("Unable to start the WebRTC helper"_utf16);
+     auto* global_scope = HTML::global_window_or_worker_global_scope_if_any(settings_object);

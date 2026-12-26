@@ -1,0 +1,22 @@
+diff --git a/UI/Android/src/main/java/org/serenityos/ladybird/Geolocation.kt b/UI/Android/src/main/java/org/serenityos/ladybird/Geolocation.kt
+index 8479bb5..fab53d9 100644
+--- a/UI/Android/src/main/java/org/serenityos/ladybird/Geolocation.kt
++++ b/UI/Android/src/main/java/org/serenityos/ladybird/Geolocation.kt
+@@ -106,7 +106,7 @@ class Geolocation(context: Context, private val callbacks: Callbacks) {
+             positions.forEach { requestPosition(it) }
+             watching.forEach { startWatch(it) }
+         } else {
+-            (positions + watching).forEach { callbacks.onError(it, ERROR_PERMISSION_DENIED, "Vedalia isn't allowed to use the location") }
++            (positions + watching).forEach { callbacks.onError(it, ERROR_PERMISSION_DENIED, "The browser isn't allowed to use the location") }
+         }
+     }
+ 
+@@ -181,7 +181,7 @@ class Geolocation(context: Context, private val callbacks: Callbacks) {
+         .filter { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < RECENT_NANOS }
+         .minByOrNull { if (it.hasAccuracy()) it.accuracy else Float.MAX_VALUE }
+ 
+-    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
++    @android.annotation.TargetApi(Build.VERSION_CODES.S)
+     private fun highAccuracyRequest(intervalMillis: Long) =
+         LocationRequest.Builder(intervalMillis).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+ 

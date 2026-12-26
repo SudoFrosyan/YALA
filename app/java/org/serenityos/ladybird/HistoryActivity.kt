@@ -3,10 +3,10 @@ package org.serenityos.ladybird
 import android.text.format.DateUtils
 
 class HistoryActivity : ScreenActivity() {
-    override val heading = "История"
-    override val footer = "Очистить историю"
+    override val heading = R.string.history_title
+    override val footer = R.string.history_clear
 
-    override fun onFooter() = confirm("Очистить всю историю?") {
+    override fun onFooter() = confirm(getString(R.string.history_clear_question)) {
         browser.store.forget { true }
         redraw()
     }
@@ -16,7 +16,7 @@ class HistoryActivity : ScreenActivity() {
             visit.title.ifBlank { visit.url },
             "${Store.siteOf(visit.url).orEmpty()} · ${DateUtils.getRelativeTimeSpanString(visit.time)}",
             open = {
-                browser.openHere(visit.url)
+                browser.tabs.openHere(visit.url)
                 finish()
             },
             remove = { browser.store.forget { it === visit } },

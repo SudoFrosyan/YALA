@@ -18,8 +18,8 @@ class SiteNotifications(context: Context, private val onEvent: (id: Long, event:
     private val token = UUID.randomUUID().toString()
 
     fun show(id: Long, replaces: Long, title: String, body: String, attribution: String, silent: Boolean, renotify: Boolean, icon: Bitmap?) {
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Сайты", NotificationManager.IMPORTANCE_DEFAULT))
-        manager.createNotificationChannel(NotificationChannel(SILENT_CHANNEL, "Сайты без звука", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.channel_sites), NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel(SILENT_CHANNEL, context.getString(R.string.channel_sites_silent), NotificationManager.IMPORTANCE_LOW))
         if (!manager.areNotificationsEnabled()) {
             onEvent(id, FAILED)
             return

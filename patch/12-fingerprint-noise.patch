@@ -1,0 +1,429 @@
+diff --git a/Libraries/LibWeb/Bindings/Rust/src/html/canvas_image_data.rs b/Libraries/LibWeb/Bindings/Rust/src/html/canvas_image_data.rs
+index d2bfaf4..2ce5325 100644
+--- a/Libraries/LibWeb/Bindings/Rust/src/html/canvas_image_data.rs
++++ b/Libraries/LibWeb/Bindings/Rust/src/html/canvas_image_data.rs
+@@ -360,6 +360,31 @@ impl<K: CanvasKind> RenderingContext2D<K> {
+                 core::ptr::copy_nonoverlapping(source, destination, row_size);
+             }
+         }
++        let seed = crate::html::offscreen_canvas::noise_seed(
++            "LADYBIRD_NOISE_CANVAS",
++            crate::bindings::environment_settings_object::settings_object_of_realm(cx.vm(), cx.realm()).time_origin(),
++        );
++        if seed != 0 {
++            for row in 0..rows {
++                for column in 0..row_size / BYTES_PER_PIXEL {
++                    let mut hash = seed ^ (((top as u64 + row as u64) << 32) | (left as u64 + column as u64));
++                    hash = (hash ^ (hash >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
++                    hash = (hash ^ (hash >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
++                    hash ^= hash >> 31;
++                    if hash & 31 != 0 {
++                        continue;
++                    }
++                    let offset =
++                        (destination_y + row) * destination_pitch + (destination_x + column) * BYTES_PER_PIXEL;
++                    unsafe {
++                        let pixel = image_data_pixels.as_ptr().add(offset);
++                        if *pixel.add(3) != 0 {
++                            *pixel.add(((hash >> 8) % 3) as usize) ^= 1;
++                        }
++                    }
++                }
++            }
++        }
+ 
+         // 7. Set the pixels values of imageData for areas of the source rectangle that are outside of the output
+         //    bitmap to transparent black.
+diff --git a/Libraries/LibWeb/Bindings/Rust/src/html/html_canvas_element.rs b/Libraries/LibWeb/Bindings/Rust/src/html/html_canvas_element.rs
+index cde7140..77fb11d 100644
+--- a/Libraries/LibWeb/Bindings/Rust/src/html/html_canvas_element.rs
++++ b/Libraries/LibWeb/Bindings/Rust/src/html/html_canvas_element.rs
+@@ -48,7 +48,7 @@ use crate::html::canvas_rendering_context2d::CanvasRenderingContext2D;
+ use crate::html::canvas_rendering_context2d_settings::CanvasRenderingContext2DSettings;
+ use crate::html::image_bitmap_rendering_context::ImageBitmapRenderingContext;
+ use crate::html::image_bitmap_rendering_context_settings::ImageBitmapRenderingContextSettings;
+-use crate::html::offscreen_canvas::{OffscreenCanvas, PlaceholderLink, serialize_bitmap};
++use crate::html::offscreen_canvas::{OffscreenCanvas, PlaceholderLink, noise_seed, serialize_bitmap};
+ use crate::html::predefined_color_space::PredefinedColorSpace;
+ use crate::media_capture::media_stream::MediaStream;
+ use crate::web_gl::exports::create_context;
+@@ -871,7 +871,7 @@ pub(crate) fn to_data_url(
+ 
+     // 3. Let file be a serialization of this canvas element's bitmap as a file, passing type and quality if given.
+     // NB: The bytes of the file are encoded as base64 while the encoder lends them, rather than copied first.
+-    let file = serialize_bitmap(&bitmap, &r#type, quality_if_number(quality), |bytes| {
++    let file = serialize_bitmap(&bitmap, &r#type, quality_if_number(quality), canvas_noise_seed(this), |bytes| {
+         encode_base64(bytes, Base64Alphabet::Base64, false)
+     });
+ 
+@@ -907,6 +907,8 @@ struct BlobSerialization {
+     r#type: Utf16String,
+     #[gc(untraced)]
+     quality: Option<f64>,
++    #[gc(untraced)]
++    noise_seed: u64,
+ }
+ 
+ /// https://html.spec.whatwg.org/multipage/canvas.html#dom-canvas-toblob
+@@ -932,12 +934,19 @@ pub(crate) fn to_blob(
+         file: std::rc::Rc::default(),
+         r#type,
+         quality: quality_if_number(quality),
++        noise_seed: canvas_noise_seed(this),
+     };
+     deferred_invoke(cx.vm(), serialization, |vm, mut serialization| {
+         // 1. If result is non-null, then set result to a serialization of result as a file with type and quality if
+         //    given.
+         serialization.file.set(serialization.result.take().and_then(|result| {
+-            serialize_bitmap(&result, &serialization.r#type, serialization.quality, <[u8]>::to_vec)
++            serialize_bitmap(
++                &result,
++                &serialization.r#type,
++                serialization.quality,
++                serialization.noise_seed,
++                <[u8]>::to_vec,
++            )
+         }));
+ 
+         // 2. Queue an element task on the canvas blob serialization task source given the canvas element to run these
+@@ -960,3 +969,10 @@ pub(crate) fn to_blob(
+     });
+     Ok(())
+ }
++
++fn canvas_noise_seed(canvas: &DomNode) -> u64 {
++    let settings_object = unsafe {
++        CppEnvironmentSettingsObject::from_raw(web_bindings_relevant_settings_object_of_node_document(canvas.as_ptr()))
++    };
++    noise_seed("LADYBIRD_NOISE_CANVAS", settings_object.time_origin())
++}
+diff --git a/Libraries/LibWeb/Bindings/Rust/src/html/offscreen_canvas.rs b/Libraries/LibWeb/Bindings/Rust/src/html/offscreen_canvas.rs
+index 5e56bd3..57a1be8 100644
+--- a/Libraries/LibWeb/Bindings/Rust/src/html/offscreen_canvas.rs
++++ b/Libraries/LibWeb/Bindings/Rust/src/html/offscreen_canvas.rs
+@@ -65,6 +65,7 @@ unsafe extern "C" {
+         as_jpeg: bool,
+         has_jpeg_quality: bool,
+         jpeg_quality: i32,
++        noise_seed: u64,
+         receiver: *mut c_void,
+         receive: unsafe extern "C" fn(*mut c_void, *const u8, usize),
+     ) -> bool;
+@@ -77,6 +78,7 @@ pub(crate) fn serialize_bitmap<R, F: FnOnce(&[u8]) -> R>(
+     frame: &ImageFrameHandle,
+     r#type: &Utf16String,
+     quality: Option<f64>,
++    noise_seed: u64,
+     read_file: F,
+ ) -> Option<(R, &'static str)> {
+     struct Receiver<R, F> {
+@@ -125,6 +127,7 @@ pub(crate) fn serialize_bitmap<R, F: FnOnce(&[u8]) -> R>(
+             as_jpeg,
+             jpeg_quality.is_some(),
+             jpeg_quality.unwrap_or(0),
++            noise_seed,
+             (&raw mut receiver).cast(),
+             receive::<R, F>,
+         )
+@@ -496,11 +499,21 @@ impl OffscreenCanvas {
+             result,
+             bitmap,
+             options,
++            noise_seed: noise_seed(
++                "LADYBIRD_NOISE_CANVAS",
++                settings_object_of_realm(vm, global_realm).time_origin(),
++            ),
+         };
+         deferred_invoke(vm, request, |vm, request| {
+             // 1. Let file be a serialization of bitmap as a file, with options's type and quality if present.
+             let file = request.bitmap.as_ref().and_then(|bitmap| {
+-                serialize_bitmap(bitmap, &request.options.r#type, request.options.quality, <[u8]>::to_vec)
++                serialize_bitmap(
++                    bitmap,
++                    &request.options.r#type,
++                    request.options.quality,
++                    request.noise_seed,
++                    <[u8]>::to_vec,
++                )
+             });
+ 
+             // 2. Queue a global task on the canvas blob serialization task source given global to run these steps:
+@@ -641,6 +654,8 @@ struct BlobRequest {
+     bitmap: Option<ImageFrameHandle>,
+     #[gc(untraced)]
+     options: ImageEncodeOptions,
++    #[gc(untraced)]
++    noise_seed: u64,
+ }
+ 
+ /// The bytes of an encoded file, and its type.
+@@ -745,3 +760,15 @@ impl Transferable for OffscreenCanvas {
+ pub extern "C" fn web_offscreen_canvas_commit_to_placeholder(offscreen_canvas: &InterfaceCell) {
+     offscreen_canvas.object::<OffscreenCanvas>().commit_to_placeholder();
+ }
++
++pub(crate) fn noise_seed(variable: &str, time_origin: f64) -> u64 {
++    std::env::var(variable)
++        .ok()
++        .and_then(|seed| seed.parse::<u64>().ok())
++        .map_or(0, |seed| {
++            let mut hash = seed ^ time_origin.to_bits();
++            hash = (hash ^ (hash >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
++            hash = (hash ^ (hash >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
++            (hash ^ (hash >> 31)) | 1
++        })
++}
+diff --git a/Libraries/LibWeb/Bindings/Rust/src/web_audio/offline_audio_context.rs b/Libraries/LibWeb/Bindings/Rust/src/web_audio/offline_audio_context.rs
+index 89ead99..55324bb 100644
+--- a/Libraries/LibWeb/Bindings/Rust/src/web_audio/offline_audio_context.rs
++++ b/Libraries/LibWeb/Bindings/Rust/src/web_audio/offline_audio_context.rs
+@@ -307,7 +307,25 @@ impl OfflineAudioContext {
+             for channel_index in 0..self.number_of_channels {
+                 let channel_data = AudioBuffer::get_channel_data(&buffer, cx, channel_index)
+                     .unwrap_or_else(|_| panic!("the rendered channel exists"));
+-                overwrite_float32_array(&channel_data, &rendered_channels[channel_index as usize]);
++                let samples = &rendered_channels[channel_index as usize];
++                let seed = crate::html::offscreen_canvas::noise_seed(
++                    "LADYBIRD_NOISE_AUDIO",
++                    crate::bindings::environment_settings_object::settings_object_of_realm(vm, self.context.realm())
++                        .time_origin(),
++                );
++                if seed != 0 {
++                    let noisy: Vec<f32> = samples
++                        .iter()
++                        .enumerate()
++                        .map(|(index, sample)| {
++                            let hash = (seed ^ index as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32;
++                            sample * (1.0 + ((hash % 9) as f32 - 4.0) * 1e-7)
++                        })
++                        .collect();
++                    overwrite_float32_array(&channel_data, &noisy);
++                } else {
++                    overwrite_float32_array(&channel_data, samples);
++                }
+             }
+ 
+             // AD-HOC: Other engines transition the context to "closed" once rendering completes.
+diff --git a/Libraries/LibWeb/Bindings/Rust/src/web_gl/buffer_source.rs b/Libraries/LibWeb/Bindings/Rust/src/web_gl/buffer_source.rs
+index 72aebf2..d275051 100644
+--- a/Libraries/LibWeb/Bindings/Rust/src/web_gl/buffer_source.rs
++++ b/Libraries/LibWeb/Bindings/Rust/src/web_gl/buffer_source.rs
+@@ -371,3 +371,31 @@ impl<N: PlainNumber> NumbersFromOffset<'_, N> {
+ pub(crate) fn copy_of_first_numbers<L: NumberList>(list: &L, count: usize) -> Option<NumberBytes> {
+     numbers_from_offset(list, 0).ok()?.copy_of_first(count)
+ }
++
++pub(crate) fn with_readback_noise(
++    pixels: &[u8],
++    format: u32,
++    r#type: u32,
++    time_origin: f64,
++) -> std::borrow::Cow<'_, [u8]> {
++    const RGBA: u32 = 0x1908;
++    const UNSIGNED_BYTE: u32 = 0x1401;
++    let seed = crate::html::offscreen_canvas::noise_seed("LADYBIRD_NOISE_WEBGL", time_origin);
++    if seed == 0 {
++        return std::borrow::Cow::Borrowed(pixels);
++    }
++    let (RGBA, UNSIGNED_BYTE) = (format, r#type) else {
++        return std::borrow::Cow::Borrowed(pixels);
++    };
++    let mut noisy = pixels.to_vec();
++    for (index, pixel) in noisy.chunks_exact_mut(4).enumerate() {
++        let mut hash = seed ^ index as u64;
++        hash = (hash ^ (hash >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
++        hash = (hash ^ (hash >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
++        hash ^= hash >> 31;
++        if hash & 31 == 0 && pixel[3] != 0 {
++            pixel[((hash >> 8) % 3) as usize] ^= 1;
++        }
++    }
++    std::borrow::Cow::Owned(noisy)
++}
+diff --git a/Libraries/LibWeb/Bindings/Rust/src/web_gl/parameters.rs b/Libraries/LibWeb/Bindings/Rust/src/web_gl/parameters.rs
+index 773a864..e5fa838 100644
+--- a/Libraries/LibWeb/Bindings/Rust/src/web_gl/parameters.rs
++++ b/Libraries/LibWeb/Bindings/Rust/src/web_gl/parameters.rs
+@@ -117,6 +117,9 @@ fn masked_string_parameter(context: &ContextState, cx: &BrandedCallContext<'_>,
+ /// The unmasked vendor: the GPU's, except that a navigator claiming WebKit on macOS answers as that engine does there,
+ /// and one claiming Gecko answers with the vendor's bare name.
+ fn unmasked_vendor(context: &ContextState, cx: &BrandedCallContext<'_>) -> Value {
++    if let Some(vendor) = std::env::var_os("LADYBIRD_GL_VENDOR") {
++        return string_value(cx, Utf16String::from_ascii(vendor.as_encoded_bytes()));
++    }
+     let vendor = context.proxy.get_string(GL_VENDOR);
+     let text: Option<&str> = match navigator_compatibility_mode() {
+         NavigatorCompatibilityMode::WebKit if cfg!(target_os = "macos") => Some("Apple Inc."),
+@@ -132,6 +135,9 @@ fn unmasked_vendor(context: &ContextState, cx: &BrandedCallContext<'_>) -> Value
+ /// The unmasked renderer: the GPU's, except that a navigator claiming WebKit on macOS answers as that engine does
+ /// there, and one claiming Gecko answers with a representative device of the GPU's family.
+ fn unmasked_renderer(context: &ContextState, cx: &BrandedCallContext<'_>) -> Value {
++    if let Some(renderer) = std::env::var_os("LADYBIRD_GL_RENDERER") {
++        return string_value(cx, Utf16String::from_ascii(renderer.as_encoded_bytes()));
++    }
+     match navigator_compatibility_mode() {
+         NavigatorCompatibilityMode::WebKit if cfg!(target_os = "macos") => {
+             string_value(cx, Utf16String::from_ascii(b"Apple GPU"))
+diff --git a/Libraries/LibWeb/Bindings/Rust/src/web_gl/web_gl2_rendering_context_overloads.rs b/Libraries/LibWeb/Bindings/Rust/src/web_gl/web_gl2_rendering_context_overloads.rs
+index 3f90c0a..5d549de 100644
+--- a/Libraries/LibWeb/Bindings/Rust/src/web_gl/web_gl2_rendering_context_overloads.rs
++++ b/Libraries/LibWeb/Bindings/Rust/src/web_gl/web_gl2_rendering_context_overloads.rs
+@@ -577,7 +577,7 @@ impl RenderingContext<WebGL2> {
+     /// https://registry.khronos.org/webgl/specs/latest/2.0/#4.7.10
+     pub(crate) fn read_pixels_with_offset(
+         &self,
+-        _: &BrandedCallContext<'_>,
++        cx: &BrandedCallContext<'_>,
+         x: i32,
+         y: i32,
+         width: i32,
+@@ -610,7 +610,11 @@ impl RenderingContext<WebGL2> {
+                 if pixels.is_empty() {
+                     return;
+                 }
+-                if write_checked(&dst_data, pixels, destination_bytes.start).is_err() {
++                let time_origin =
++                    crate::bindings::environment_settings_object::settings_object_of_realm(cx.vm(), cx.realm())
++                        .time_origin();
++                let pixels = super::buffer_source::with_readback_noise(pixels, format, r#type, time_origin);
++                if write_checked(&dst_data, &pixels, destination_bytes.start).is_err() {
+                     self.set_error(GL_INVALID_OPERATION);
+                 }
+             });
+diff --git a/Libraries/LibWeb/Bindings/Rust/src/web_gl/web_gl_rendering_context_overloads.rs b/Libraries/LibWeb/Bindings/Rust/src/web_gl/web_gl_rendering_context_overloads.rs
+index c1e1266..ff67c2a 100644
+--- a/Libraries/LibWeb/Bindings/Rust/src/web_gl/web_gl_rendering_context_overloads.rs
++++ b/Libraries/LibWeb/Bindings/Rust/src/web_gl/web_gl_rendering_context_overloads.rs
+@@ -84,7 +84,7 @@ impl RenderingContext<WebGL1> {
+ 
+     pub(crate) fn read_pixels(
+         &self,
+-        _: &BrandedCallContext<'_>,
++        cx: &BrandedCallContext<'_>,
+         x: i32,
+         y: i32,
+         width: i32,
+@@ -107,7 +107,11 @@ impl RenderingContext<WebGL1> {
+         };
+         self.proxy
+             .read_pixels_robust_angle(x, y, width, height, format, r#type, buf_size, |_, pixels| {
+-                if write_checked(&view, pixels, 0).is_err() {
++                let time_origin =
++                    crate::bindings::environment_settings_object::settings_object_of_realm(cx.vm(), cx.realm())
++                        .time_origin();
++                let pixels = super::buffer_source::with_readback_noise(pixels, format, r#type, time_origin);
++                if write_checked(&view, &pixels, 0).is_err() {
+                     self.set_error(GL_INVALID_OPERATION);
+                 }
+             });
+diff --git a/Libraries/LibWeb/CSS/Screen.cpp b/Libraries/LibWeb/CSS/Screen.cpp
+index 675ab91..e489286 100644
+--- a/Libraries/LibWeb/CSS/Screen.cpp
++++ b/Libraries/LibWeb/CSS/Screen.cpp
+@@ -10,6 +10,8 @@
+ #include <LibWeb/HTML/Scripting/Environments.h>
+ #include <LibWeb/HTML/Window.h>
+ #include <LibWeb/Page/Page.h>
++#include <stdio.h>
++#include <stdlib.h>
+ 
+ namespace Web::CSS {
+ 
+@@ -33,6 +35,16 @@ void web_css_screen_area(void* window, bool available, i32* x, i32* y, i32* widt
+     *y = area.y().to_int();
+     *width = area.width().to_int();
+     *height = area.height().to_int();
++    if (auto const* size = getenv("LADYBIRD_SCREEN")) {
++        int fake_width = 0;
++        int fake_height = 0;
++        if (sscanf(size, "%dx%d", &fake_width, &fake_height) == 2) {
++            *x = 0;
++            *y = 0;
++            *width = fake_width;
++            *height = fake_height;
++        }
++    }
+ }
+ 
+ // https://w3c.github.io/window-management/#dom-screen-isextended
+diff --git a/Libraries/LibWeb/HTML/Canvas/SerializeBitmap.cpp b/Libraries/LibWeb/HTML/Canvas/SerializeBitmap.cpp
+index 8f3ed8a..fe4e7ad 100644
+--- a/Libraries/LibWeb/HTML/Canvas/SerializeBitmap.cpp
++++ b/Libraries/LibWeb/HTML/Canvas/SerializeBitmap.cpp
+@@ -17,7 +17,7 @@ namespace Web::HTML {
+ extern "C" {
+ 
+ // What Bindings/Rust/src/html/offscreen_canvas.rs asks of LibWeb.
+-bool web_canvas_encode_bitmap(Gfx::DecodedImageFrame const* frame, bool as_jpeg, bool has_jpeg_quality, i32 jpeg_quality, void* receiver, void (*receive)(void*, u8 const*, size_t));
++bool web_canvas_encode_bitmap(Gfx::DecodedImageFrame const* frame, bool as_jpeg, bool has_jpeg_quality, i32 jpeg_quality, u64 noise_seed, void* receiver, void (*receive)(void*, u8 const*, size_t));
+ 
+ // What Bindings/Rust/src/html/html_canvas_element.rs asks of LibWeb.
+ Gfx::DecodedImageFrame* web_canvas_frame_reinterpreted_in_srgb(Gfx::DecodedImageFrame const*);
+@@ -26,9 +26,32 @@ Gfx::DecodedImageFrame* web_canvas_frame_reinterpreted_in_srgb(Gfx::DecodedImage
+ Gfx::DecodedImageFrame* web_canvas_transparent_frame(i32 width, i32 height);
+ }
+ 
+-static ErrorOr<ByteBuffer> encode_bitmap(Gfx::DecodedImageFrame const& frame, bool as_jpeg, Optional<i32> jpeg_quality)
++static ErrorOr<NonnullRefPtr<Gfx::Bitmap>> with_canvas_noise(Gfx::Bitmap const& source, u64 seed)
+ {
+-    auto bitmap = frame.bitmap_sharing_pixels();
++    auto bitmap = TRY(source.clone());
++    for (int y = 0; y < bitmap->height(); ++y) {
++        auto* row = bitmap->scanline_u8(y);
++        for (int x = 0; x < bitmap->width(); ++x) {
++            u64 hash = seed ^ (static_cast<u64>(y) << 32 | static_cast<u64>(x));
++            hash = (hash ^ (hash >> 30)) * 0xbf58476d1ce4e5b9ULL;
++            hash = (hash ^ (hash >> 27)) * 0x94d049bb133111ebULL;
++            hash ^= hash >> 31;
++            if ((hash & 31) != 0)
++                continue;
++            auto* pixel = row + x * 4;
++            auto& channel = pixel[(hash >> 8) % 3];
++            if (pixel[3] != 0 && (channel ^ 1) <= pixel[3])
++                channel ^= 1;
++        }
++    }
++    return bitmap;
++}
++
++static ErrorOr<ByteBuffer> encode_bitmap(Gfx::DecodedImageFrame const& frame, bool as_jpeg, Optional<i32> jpeg_quality, u64 noise_seed)
++{
++    NonnullRefPtr<Gfx::Bitmap const> bitmap = frame.bitmap_sharing_pixels();
++    if (noise_seed != 0)
++        bitmap = TRY(with_canvas_noise(*bitmap, noise_seed));
+     Optional<ReadonlyBytes> icc_data;
+     Optional<Media::CodingIndependentCodePoints> cicp;
+     frame.color_space().data().visit(
+@@ -55,9 +78,9 @@ static ErrorOr<ByteBuffer> encode_bitmap(Gfx::DecodedImageFrame const& frame, bo
+ 
+ // The bitmap of the frame encoded as a JPEG file, with the quality if it has one, or as a PNG file, which includes the
+ // color profile of the frame, whose bytes are lent to the receiver for one call of receive.
+-bool web_canvas_encode_bitmap(Gfx::DecodedImageFrame const* frame, bool as_jpeg, bool has_jpeg_quality, i32 jpeg_quality, void* receiver, void (*receive)(void*, u8 const*, size_t))
++bool web_canvas_encode_bitmap(Gfx::DecodedImageFrame const* frame, bool as_jpeg, bool has_jpeg_quality, i32 jpeg_quality, u64 noise_seed, void* receiver, void (*receive)(void*, u8 const*, size_t))
+ {
+-    auto file = encode_bitmap(*frame, as_jpeg, has_jpeg_quality ? Optional<i32> { jpeg_quality } : Optional<i32> {});
++    auto file = encode_bitmap(*frame, as_jpeg, has_jpeg_quality ? Optional<i32> { jpeg_quality } : Optional<i32> {}, noise_seed);
+     if (file.is_error())
+         return false;
+     receive(receiver, file.value().data(), file.value().size());
+diff --git a/Libraries/LibWeb/HTML/Navigator.cpp b/Libraries/LibWeb/HTML/Navigator.cpp
+index 5f28d6d..74c055d 100644
+--- a/Libraries/LibWeb/HTML/Navigator.cpp
++++ b/Libraries/LibWeb/HTML/Navigator.cpp
+@@ -13,6 +13,7 @@
+ #include <LibWeb/HTML/Scripting/Environments.h>
+ #include <LibWeb/Loader/ResourceLoader.h>
+ #include <LibWebCommon/Loader/UserAgent.h>
++#include <stdlib.h>
+ 
+ namespace Web::HTML {
+ 
+@@ -52,6 +53,8 @@ bool web_html_global_privacy_control_enabled()
+ 
+ u32 web_html_hardware_concurrency()
+ {
++    if (auto const* cores = getenv("LADYBIRD_CORES"))
++        return static_cast<u32>(strtoul(cores, nullptr, 10));
+     return Core::System::hardware_concurrency();
+ }
+ 

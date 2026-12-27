@@ -8,7 +8,14 @@ import android.widget.PopupMenu
 
 class BrowserMenu(private val browser: LadybirdActivity) {
     fun show(anchor: View) {
+        val tab = browser.tabs.active
+        val shown = tab?.view != null || tab?.crashed == true
         val items = listOfNotNull<Pair<Int, () -> Unit>>(
+            if (tab == null || !shown) null
+            else if (tab.isLoading) R.string.menu_stop to { tab.stop() }
+            else R.string.menu_reload to { reload(tab) },
+            if (tab == null || !tab.canGoForward) null else R.string.menu_forward to { tab.view?.impl?.traverseHistory(1) },
+            if (tab == null || !Store.isWeb(tab.url)) null else R.string.share to { share(tab.url) },
             R.string.menu_find to { browser.ui.findOnPage() },
             R.string.menu_private to { browser.tabs.newTab(true) },
             R.string.menu_history to { open(HistoryActivity::class.java) },
@@ -32,6 +39,18 @@ class BrowserMenu(private val browser: LadybirdActivity) {
             true
         }
         popup.show()
+    }
+
+    private fun reload(tab: Tab) {
+        if (tab.crashed)
+            browser.tabs.reloadCrashed()
+        else
+            tab.view?.impl?.reload()
+    }
+
+    private fun share(url: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
+        browser.startActivity(Intent.createChooser(send, null))
     }
 
     private fun open(screen: Class<out ScreenActivity>) {

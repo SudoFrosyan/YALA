@@ -24,6 +24,9 @@ fun Activity.showReport(title: String, finishAfter: Boolean = false) {
         report.appendLine("\n== ${file.name}")
         report.appendLine(runCatching { file.readText().take(20000) }.getOrElse { it.toString() })
     }
+    val hubExit = File(cacheDir, "hub-exit.txt")
+    if (hubExit.isFile)
+        report.appendLine("\n== hub-exit.txt\n${runCatching { hubExit.readText() }.getOrElse { it.toString() }}")
     report.appendLine("\n== ladybird.log")
     report.appendLine(runCatching { File(cacheDir, "ladybird.log").tail(20000) }.getOrElse { it.toString() })
 

@@ -1,5 +1,5 @@
 diff --git a/AK/Format.cpp b/AK/Format.cpp
-index 3eb86fc..a912c34 100644
+index 3eb86fcdf06..a912c340cea 100644
 --- a/AK/Format.cpp
 +++ b/AK/Format.cpp
 @@ -1259,3 +1259,27 @@ template struct Formatter<long long, void>;
@@ -30,42 +30,3 @@ index 3eb86fc..a912c34 100644
 +    sigaction(SIGSYS, &action, nullptr);
 +}
 +#endif
-diff --git a/Libraries/LibCore/Process.cpp b/Libraries/LibCore/Process.cpp
-index c439701..06bc792 100644
---- a/Libraries/LibCore/Process.cpp
-+++ b/Libraries/LibCore/Process.cpp
-@@ -289,6 +289,9 @@ static Optional<int> close_undeclared_descriptors_one_by_one(ReadonlySpan<int> d
- // otherwise reach the child, including descriptors that other threads opened while we were spawning.
- static Optional<int> close_undeclared_descriptors(ReadonlySpan<int> declared_descriptors)
- {
-+#if defined(AK_OS_ANDROID)
-+    return close_undeclared_descriptors_one_by_one(declared_descriptors);
-+#else
-     auto close_range = [](unsigned first, unsigned last) -> Optional<int> {
-         if (first <= last && syscall(__NR_close_range, first, last, 0) < 0)
-             return errno;
-@@ -312,6 +315,7 @@ static Optional<int> close_undeclared_descriptors(ReadonlySpan<int> declared_des
-         return error;
-     }
-     return {};
-+#endif
- }
- 
- struct SpawnedChildContext {
-diff --git a/UI/Android/src/main/cpp/IsolatedLauncher.cpp b/UI/Android/src/main/cpp/IsolatedLauncher.cpp
-index 129d72d..adbbfa3 100644
---- a/UI/Android/src/main/cpp/IsolatedLauncher.cpp
-+++ b/UI/Android/src/main/cpp/IsolatedLauncher.cpp
-@@ -151,10 +151,8 @@ struct Reader {
- #ifndef CLOSE_RANGE_CLOEXEC
- #    define CLOSE_RANGE_CLOEXEC (1U << 2)
- #endif
--    if (syscall(__NR_close_range, 0u, ~0u, CLOSE_RANGE_CLOEXEC) < 0) {
--        for (int fd = 0; fd < 4096; ++fd)
--            fcntl(fd, F_SETFD, FD_CLOEXEC);
--    }
-+    for (int fd = 0; fd < 4096; ++fd)
-+        fcntl(fd, F_SETFD, FD_CLOEXEC);
-     for (size_t i = 0; i < count; ++i) {
-         if (dup2(moved[i], targets[i]) < 0)
-             _exit(123);

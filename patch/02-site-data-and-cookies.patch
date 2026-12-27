@@ -1,5 +1,5 @@
 diff --git a/Services/Hub/OperationsAndroid.cpp b/Services/Hub/OperationsAndroid.cpp
-index 43e8a1b..aada7d4 100644
+index 43e8a1be682..aada7d49c59 100644
 --- a/Services/Hub/OperationsAndroid.cpp
 +++ b/Services/Hub/OperationsAndroid.cpp
 @@ -13,6 +13,15 @@

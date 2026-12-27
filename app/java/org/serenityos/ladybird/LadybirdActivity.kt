@@ -95,6 +95,7 @@ class LadybirdActivity : Activity() {
         super.onStart()
         if (!started)
             return
+        isolated?.setOnScreen(true)
         lock.onStart()
         if (lock.isLocked)
             tabs.dismissList()
@@ -119,6 +120,7 @@ class LadybirdActivity : Activity() {
         super.onStop()
         if (!started)
             return
+        isolated?.setOnScreen(false)
         lock.onStop()
         nativePauseAllMedia(false)
         tabs.active?.readyImpl?.setVisible(false)
@@ -254,7 +256,7 @@ class LadybirdActivity : Activity() {
 
     private fun onReleaseExternalUrlHandler(handler: Long) = links.release(handler)
 
-    private fun onConfirmExternalUrl(viewId: Long, answerId: Long, url: String, initiator: String, applicationName: String,
+    private fun onConfirmExternalUrl(requestId: Long, url: String, initiator: String, applicationName: String,
         isPrivate: Boolean) {
         var accepted = false
         AlertDialog.Builder(this)
@@ -262,7 +264,7 @@ class LadybirdActivity : Activity() {
             .setMessage(url.take(200))
             .setPositiveButton(R.string.open) { _, _ -> accepted = true }
             .setNegativeButton(R.string.cancel, null)
-            .setOnDismissListener { nativeAnswerView(viewId, answerId, accepted) }
+            .setOnDismissListener { nativeAnswerConfirmation(requestId, accepted) }
             .show()
     }
 
@@ -272,7 +274,7 @@ class LadybirdActivity : Activity() {
 
     private fun captureAuthorization(device: Int): Int = this.device.captureAuthorization(device)
 
-    private fun onCaptureAuthorizationRequest(device: Int) = this.device.requestCapture(device)
+    private fun onCaptureAuthorizationRequest(requestId: Long, device: Int) = this.device.requestCapture(requestId, device)
 
     private fun onShowNotification(id: Long, replaces: Long, title: String, body: String, attribution: String, silent: Int,
         renotify: Boolean, pixels: IntArray?, width: Int, height: Int) {
@@ -328,7 +330,7 @@ class LadybirdActivity : Activity() {
     private fun onMediaSessionChanged(hasSession: Boolean, title: String?, artist: String?, album: String?, artwork: IntArray?,
         artworkWidth: Int, artworkHeight: Int, playing: Boolean, durationMs: Long, positionMs: Long, rate: Float, actions: Int) {}
     private fun onUpgradedToHttps(host: String, isPrivate: Boolean) {}
-    private fun onMakeDefaultBrowserRequest() {}
+    private fun onMakeDefaultBrowserRequest(requestId: Long) = nativeDefaultBrowserMakeDefaultFinished(requestId, true)
     private fun onTranslatorDetectLanguage(requestId: Long, text: String, hint: String) {}
     private fun onTranslatorTargetLanguages(requestId: Long, source: String, languages: Array<String>) {}
     private fun onTranslatorCreateSession(sessionId: Long, source: String, target: String) {}
@@ -356,6 +358,8 @@ class LadybirdActivity : Activity() {
     private external fun nativeSetUpgradesToHttps(upgrades: Boolean)
     external fun nativeGeolocationError(id: Long, type: Int, message: String)
     external fun nativeCaptureAuthorizationChanged(device: Int, authorization: Int)
+    external fun nativeCaptureRequestAnswered(requestId: Long, authorization: Int)
+    private external fun nativeDefaultBrowserMakeDefaultFinished(requestId: Long, failed: Boolean)
 
     companion object {
         private const val WINDOW_REQUEST_ACTIVATE_TAB = 1
@@ -381,10 +385,9 @@ class LadybirdActivity : Activity() {
         @JvmStatic external fun nativeExtensionPopupDidShow(viewId: Long)
         @JvmStatic external fun nativeExtensionPopupDismissed(viewId: Long)
         @JvmStatic external fun nativeInstallExtensionFromFile(path: String)
-        @JvmStatic external fun nativeAnswerExtensionPrompt(requestId: Long, isInstall: Boolean, accepted: Boolean)
+        @JvmStatic external fun nativeAnswerConfirmation(requestId: Long, accepted: Boolean)
         @JvmStatic private external fun nativeExternalUrlHandlerResolved(requestId: Long, handler: Long, applicationName: String)
         @JvmStatic private external fun nativeExternalUrlLaunched(requestId: Long, launched: Boolean)
-        @JvmStatic private external fun nativeAnswerView(viewId: Long, answerId: Long, answer: Boolean)
         @JvmStatic private external fun nativePasskeyUserVerified(verificationId: Long, verified: Boolean)
     }
 }

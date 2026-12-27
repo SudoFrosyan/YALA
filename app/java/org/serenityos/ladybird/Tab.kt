@@ -19,6 +19,7 @@ class Tab(
     var isLoading = false
     var progress = 0
     var canGoBack = false
+    var canGoForward = false
     var crashed = false
     private var discardedState = -1L
     private var goingTo: String? = null
@@ -52,6 +53,12 @@ class Tab(
     }
 
     fun onFrameForTiming() {}
+
+    fun stop() {
+        view?.impl?.stopLoading()
+        isLoading = false
+        browser.tabs.changed(this)
+    }
 
     fun close() {
         release()
@@ -111,6 +118,7 @@ class Tab(
 
     override fun onNavigationButtonsStateChanged(back: Boolean, forward: Boolean) {
         canGoBack = back
+        canGoForward = forward
     }
 
     override fun onFaviconChange(favicon: Bitmap) {}
@@ -149,7 +157,8 @@ class Tab(
     override fun onRequestPermission(answerId: Long, permission: Int, origin: String, systemDenied: Boolean) =
         browser.permissions.ask(this, answerId, permission, origin, systemDenied)
 
-    override fun onCancelPermissionPrompt() = browser.permissions.cancel(this)
+    override fun onCancelPermissionPrompt(answerId: Long) = browser.permissions.cancel(this)
+    override fun onWithdrawQuestion(question: Int) = browser.dialogs.withdraw(this, question)
 
     override fun onRequestPasskeyChoice(answerId: Long, kind: Int, rpId: String, options: Array<String>) {
         view?.impl?.answerPasskeyChoice(answerId, -1)

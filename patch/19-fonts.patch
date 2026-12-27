@@ -1,5 +1,5 @@
 diff --git a/Libraries/LibGfx/Rust/src/system_fonts/shared_font_provider.rs b/Libraries/LibGfx/Rust/src/system_fonts/shared_font_provider.rs
-index 8e408ef..55c638f 100644
+index d3c1a5a40a3..fa72eceaee6 100644
 --- a/Libraries/LibGfx/Rust/src/system_fonts/shared_font_provider.rs
 +++ b/Libraries/LibGfx/Rust/src/system_fonts/shared_font_provider.rs
 @@ -165,12 +165,44 @@ impl<Server: FontServer> SharedFontProvider<Server> {

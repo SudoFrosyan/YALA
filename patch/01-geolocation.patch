@@ -1,5 +1,5 @@
 diff --git a/UI/Android/src/main/java/org/serenityos/ladybird/Geolocation.kt b/UI/Android/src/main/java/org/serenityos/ladybird/Geolocation.kt
-index 8479bb5..fab53d9 100644
+index 8479bb5fb20..fab53d979d8 100644
 --- a/UI/Android/src/main/java/org/serenityos/ladybird/Geolocation.kt
 +++ b/UI/Android/src/main/java/org/serenityos/ladybird/Geolocation.kt
 @@ -106,7 +106,7 @@ class Geolocation(context: Context, private val callbacks: Callbacks) {

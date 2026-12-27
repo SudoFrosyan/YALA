@@ -23,6 +23,7 @@ class BrowserUi(private val browser: LadybirdActivity) {
     private lateinit var menu: View
     lateinit var findBar: FindBar
         private set
+    private lateinit var suggestions: Suggestions
     var fullscreenTab: Tab? = null
         private set
 
@@ -40,6 +41,10 @@ class BrowserUi(private val browser: LadybirdActivity) {
         counter = browser.findViewById(R.id.counter)
         menu = browser.findViewById(R.id.menu)
 
+        suggestions = Suggestions(browser, address) { url ->
+            stopEditing()
+            browser.tabs.openHere(url)
+        }
         address.setOnFocusChangeListener { _, focused -> editing(focused) }
         address.setOnEditorActionListener { _, action, event -> submit(action, event) }
         counter.setOnClickListener {
@@ -89,6 +94,7 @@ class BrowserUi(private val browser: LadybirdActivity) {
             address.selectAll()
             address.post { keyboard.showSoftInput(address, InputMethodManager.SHOW_IMPLICIT) }
         } else {
+            suggestions.hide()
             keyboard.hideSoftInputFromWindow(address.windowToken, 0)
             browser.tabs.active?.let { refresh(it) }
         }

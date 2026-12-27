@@ -1,14 +1,15 @@
 diff --git a/Libraries/LibWeb/DOM/Document.cpp b/Libraries/LibWeb/DOM/Document.cpp
-index 371fc97..a7a9c56 100644
+index 1ef2b884bcf..9bf584175e1 100644
 --- a/Libraries/LibWeb/DOM/Document.cpp
 +++ b/Libraries/LibWeb/DOM/Document.cpp
-@@ -4506,8 +4506,72 @@ void Document::release_service_worker_jobs_waiting_for_dom_content_loaded()
-         page().client().page_did_dispatch_dom_content_loaded_for_service_worker_jobs(HTML::relevant_settings_object(*this).id);
+@@ -2629,8 +2629,73 @@ void RustFFI::web_dom_document_scroll_to_the_beginning(Node* document)
+         navigable->store_scroll_offset({ .node_id = document->unique_id(), .kind = Web::AsyncScrollNodeKind::Viewport }, { 0, 0 }, Painting::CompositorScrollRequest::ProgrammaticJump);
  }
  
 +static i32 viewport_layout_width(Document& document)
 +{
-+    auto const& scheme = document.url().scheme();
++    auto url = document.url();
++    auto const& scheme = url.scheme();
 +    if (scheme != "http"sv && scheme != "https"sv && scheme != "file"sv)
 +        return 0;
 +    if (document.content_type() != u"text/html"sv && document.content_type() != u"application/xhtml+xml"sv)
@@ -75,19 +76,19 @@ index 371fc97..a7a9c56 100644
      set_rendering_pending(*this, RenderingPendingReason::DocumentLoads, readiness() != HTML::DocumentReadyState::Complete);
  
      if (readiness() != HTML::DocumentReadyState::Loading) {
-@@ -6747,6 +6811,7 @@ void Document::make_active()
-             auto navigable = document->navigable();
-             if (!navigable || !navigable->is_top_level_traversable() || !document->is_active())
-                 return;
-+            report_viewport_layout_width(document);
-             if (auto title = document->title(); !title.is_empty())
-                 document->page().client().page_did_change_title(title);
-         }));
+@@ -3660,6 +3725,7 @@ GC::Ref<DOM::Document> Document::appropriate_template_contents_owner_document()
+ void Document::make_active()
+ {
+     RustFFI::rust_html_make_active(this);
++    report_viewport_layout_width(*this);
+ }
+ 
+ // https://html.spec.whatwg.org/multipage/interaction.html#set-the-initial-visibility-state
 diff --git a/Libraries/LibWeb/Page/Page.h b/Libraries/LibWeb/Page/Page.h
-index 6991b4e..6d84938 100644
+index d3381ac8553..e2e92f3ccc9 100644
 --- a/Libraries/LibWeb/Page/Page.h
 +++ b/Libraries/LibWeb/Page/Page.h
-@@ -1216,6 +1216,7 @@ public:
+@@ -972,6 +972,7 @@ public:
      virtual void page_did_receive_reference_test_metadata(JsonValue) { }
  
      virtual void page_did_change_theme_color(Gfx::Color) { }
@@ -96,10 +97,10 @@ index 6991b4e..6d84938 100644
      // change, and whenever a new document becomes active.
      virtual void page_did_change_scrolled_to_top(bool) { }
 diff --git a/Libraries/LibWebView/ViewImplementation.cpp b/Libraries/LibWebView/ViewImplementation.cpp
-index d52506e..e6696c6 100644
+index fd4ce99cc0c..3af69fbf59d 100644
 --- a/Libraries/LibWebView/ViewImplementation.cpp
 +++ b/Libraries/LibWebView/ViewImplementation.cpp
-@@ -1734,10 +1734,10 @@ void ViewImplementation::enqueue_input_event(Web::InputEvent event)
+@@ -1744,10 +1744,10 @@ void ViewImplementation::enqueue_input_event(Web::InputEvent event)
      auto gives_user_activation = is_activation_triggering_input_event(event);
  
      if (mouse_event && mouse_event->type == Web::MouseEvent::Type::MouseWheel) {
@@ -114,7 +115,7 @@ index d52506e..e6696c6 100644
      }
  
      // Send the next event over to the WebContent to be handled by JS. We'll later get a message to say whether JS
-@@ -2477,7 +2477,7 @@ void ViewImplementation::send_preferences_to_page(WebContentPage& page)
+@@ -2500,7 +2500,7 @@ void ViewImplementation::send_preferences_to_page(WebContentPage& page)
      page.async_set_preferred_contrast(contrast_for_pages(m_preferred_contrast));
      page.async_set_preferred_motion(motion_for_pages(m_preferred_motion));
      page.async_set_preferred_languages(Application::settings().languages());
@@ -123,7 +124,7 @@ index d52506e..e6696c6 100644
      send_browsing_behavior(page);
      send_autoplay_settings(page);
      send_global_privacy_control(page);
-@@ -4452,7 +4452,7 @@ void ViewImplementation::update_zoom()
+@@ -4464,7 +4464,7 @@ void ViewImplementation::update_zoom()
  {
      // Every process showing part of the tab lays out and converts input at the tab's zoom level.
      traversable().for_each_hosting_page([&](WebContentPage& page) {
@@ -132,7 +133,7 @@ index d52506e..e6696c6 100644
      });
      ExtensionTabs::view_did_change(*this);
  }
-@@ -4481,8 +4481,30 @@ Gfx::IntRect ViewImplementation::rect_fitting_frame(Gfx::IntSize frame_size, Gfx
+@@ -4498,8 +4498,30 @@ Gfx::IntRect ViewImplementation::rect_fitting_frame(Gfx::IntSize frame_size, Gfx
      return Compositing::rect_fitting_frame(frame_size, target_size);
  }
  
@@ -163,7 +164,7 @@ index d52506e..e6696c6 100644
      page().async_set_viewport(viewport_size(), m_device_pixel_ratio, m_is_fullscreen);
      if (m_page_host)
          m_page_host->fit_of_view_changed({}, *this);
-@@ -4953,7 +4975,7 @@ bool ViewImplementation::is_running_webdriver_window_command_in(WebContentPage c
+@@ -4986,7 +5008,7 @@ bool ViewImplementation::is_running_webdriver_window_command_in(WebContentPage c
  
  void ViewImplementation::prepare_page_for_navigable(WebContentPage& page)
  {
@@ -173,10 +174,10 @@ index d52506e..e6696c6 100644
          page.async_set_window_position(m_window_position->to_type<Web::DevicePixels>());
      if (m_window_size.has_value())
 diff --git a/Libraries/LibWebView/ViewImplementation.h b/Libraries/LibWebView/ViewImplementation.h
-index e5de2d2..f345aaf 100644
+index ef66e1bf004..cbc98a75b92 100644
 --- a/Libraries/LibWebView/ViewImplementation.h
 +++ b/Libraries/LibWebView/ViewImplementation.h
-@@ -746,6 +746,7 @@ public:
+@@ -745,6 +745,7 @@ public:
      bool is_running_webdriver_window_command_in(WebContentPage const&) const;
      static Optional<ViewImplementation&> find_view_by_handle(StringView);
      void did_change_background_color(Badge<WebContentPage>, Gfx::Color);
@@ -184,7 +185,7 @@ index e5de2d2..f345aaf 100644
      Gfx::Color page_background_color() const { return m_page_background_color; }
  
      PageBackingStores const& backing_stores() const { return *m_backing_stores; }
-@@ -1196,6 +1197,9 @@ protected:
+@@ -1182,6 +1183,9 @@ protected:
      Optional<CrashState> m_crash_state;
  
      double m_zoom_level { 1.0 };
@@ -195,10 +196,10 @@ index e5de2d2..f345aaf 100644
      // a change to the settings of another host does not undo a zoom that the host does not keep, as for a file page.
      Optional<double> m_zoom_level_of_host;
 diff --git a/Libraries/LibWebView/WebContentPage.cpp b/Libraries/LibWebView/WebContentPage.cpp
-index 1cb207d..ce1614a 100644
+index b0e466d8ebc..9284ee71b79 100644
 --- a/Libraries/LibWebView/WebContentPage.cpp
 +++ b/Libraries/LibWebView/WebContentPage.cpp
-@@ -3603,6 +3603,12 @@ void WebContentPage::did_update_input_method_state(Optional<Web::DevicePixelRect
+@@ -3041,6 +3041,12 @@ void WebContentPage::did_update_input_method_state(Optional<Web::DevicePixelRect
      view().set_input_method_state({}, { is_enabled, is_sensitive, cursor_position, anchor_position, move(text_before_cursor), move(text_after_cursor), caret_rect, input_mode, move(m_input_type) });
  }
  
@@ -212,10 +213,10 @@ index 1cb207d..ce1614a 100644
  {
      if (displays_tab()) {
 diff --git a/Libraries/LibWebView/WebContentPage.h b/Libraries/LibWebView/WebContentPage.h
-index c253af6..2e145a8 100644
+index e53e8667ee7..ae9f0b24141 100644
 --- a/Libraries/LibWebView/WebContentPage.h
 +++ b/Libraries/LibWebView/WebContentPage.h
-@@ -477,6 +477,7 @@ private:
+@@ -432,6 +432,7 @@ private:
      virtual void did_finish_handling_input_event(u64 event_id, Web::EventResult event_result, Optional<Web::HTML::CrossProcessId> scrolling_navigable_id) override;
      virtual void did_update_input_method_state(Optional<Web::DevicePixelRect> caret_rect, bool is_enabled, bool is_sensitive, i32 cursor_position, i32 anchor_position, Utf16String text_before_cursor, Utf16String text_after_cursor, Web::HTML::InputMode input_mode) override;
      virtual void did_change_theme_color(Gfx::Color color) override;
@@ -224,11 +225,11 @@ index c253af6..2e145a8 100644
      virtual void did_insert_clipboard_item(Web::Clipboard::SystemClipboardItem item, String, Optional<Web::HTML::CrossProcessId> writing_document_id) override;
      virtual void did_change_media_session_state(Optional<Web::MediaSession::MediaSessionState>) override;
 diff --git a/Services/WebContent/PageClient.cpp b/Services/WebContent/PageClient.cpp
-index 8a5246a..a34d87d 100644
+index f41d808e370..ca9d661934a 100644
 --- a/Services/WebContent/PageClient.cpp
 +++ b/Services/WebContent/PageClient.cpp
-@@ -2503,6 +2503,11 @@ void PageClient::page_did_request_select_dropdown(u64 request_id, Web::HTML::Cro
-     client().async_did_request_select_dropdown(m_id, request_id, local_root_id, select_rect.to_type<int>(), static_cast<float>(item_font_size * device_pixels_per_css_pixel()), items);
+@@ -2574,6 +2574,11 @@ void PageClient::page_did_request_select_dropdown(Web::HTML::CrossProcessId loca
+     }));
  }
  
 +void PageClient::page_did_change_viewport_layout_width(i32 width)
@@ -240,10 +241,10 @@ index 8a5246a..a34d87d 100644
  {
      client().async_did_change_theme_color(m_id, color);
 diff --git a/Services/WebContent/PageClient.h b/Services/WebContent/PageClient.h
-index 6fbeb87..a6697d4 100644
+index 2cef3048a32..185a883faea 100644
 --- a/Services/WebContent/PageClient.h
 +++ b/Services/WebContent/PageClient.h
-@@ -389,6 +389,7 @@ private:
+@@ -383,6 +383,7 @@ private:
      virtual void page_did_finish_test(Utf16String const& text) override;
      virtual void page_did_receive_reference_test_metadata(JsonValue) override;
      virtual void page_did_change_theme_color(Gfx::Color color) override;
@@ -252,10 +253,10 @@ index 6fbeb87..a6697d4 100644
      virtual void page_did_change_scrolled_to_top(bool) override;
      virtual void page_will_submit_form(Web::HTML::HTMLFormElement&) override;
 diff --git a/Services/WebContent/WebContentClient.ipc b/Services/WebContent/WebContentClient.ipc
-index a329697..16de93f 100644
+index 80a3849ef1d..0d5ca3cbfe3 100644
 --- a/Services/WebContent/WebContentClient.ipc
 +++ b/Services/WebContent/WebContentClient.ipc
-@@ -328,6 +328,7 @@ endpoint WebContentClient routed by Web::PageId page_id
+@@ -284,6 +284,7 @@ endpoint WebContentClient routed by Web::PageId page_id
      did_finish_handling_input_event(Web::PageId page_id, u64 event_id, Web::EventResult event_result, Optional<Web::HTML::CrossProcessId> scrolling_navigable_id) =|
      did_update_input_method_state(Web::PageId page_id, Optional<Web::DevicePixelRect> caret_rect, bool is_enabled, bool is_sensitive, i32 cursor_position, i32 anchor_position, Utf16String text_before_cursor, Utf16String text_after_cursor, Web::HTML::InputMode input_mode) =|
      did_change_theme_color(Web::PageId page_id, Gfx::Color color) =|

@@ -1,8 +1,8 @@
 diff --git a/UI/Android/src/main/cpp/HubConnection.cpp b/UI/Android/src/main/cpp/HubConnection.cpp
-index 20c183e..6a994c1 100644
+index 3cc131d93fc..f7157c1bb9e 100644
 --- a/UI/Android/src/main/cpp/HubConnection.cpp
 +++ b/UI/Android/src/main/cpp/HubConnection.cpp
-@@ -119,6 +119,8 @@ ErrorOr<NonnullRefPtr<HubConnection>> HubConnection::launch(ByteString const& na
+@@ -141,6 +141,8 @@ ErrorOr<NonnullRefPtr<HubConnection>> HubConnection::launch(ByteString const& na
          arguments.append("--disable-sandbox"sv);
      if (getenv("LADYBIRD_FORCE_CPU_PAINTING"))
          arguments.append("--force-cpu-painting"sv);

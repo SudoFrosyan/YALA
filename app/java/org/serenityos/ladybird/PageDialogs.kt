@@ -13,6 +13,26 @@ import android.widget.EditText
 
 class PageDialogs(private val browser: LadybirdActivity) {
     private var filePickerTab: Tab? = null
+    private val questions = HashMap<Pair<Tab, Int>, AlertDialog>()
+
+    fun withdraw(tab: Tab, question: Int) {
+        if (question == WebViewImplementation.QUESTION_FILE_PICKER && filePickerTab === tab)
+            filePickerTab = null
+        questions.remove(tab to question)?.let {
+            it.setOnDismissListener(null)
+            it.dismiss()
+        }
+    }
+
+    private fun showQuestion(tab: Tab, question: Int, dialog: AlertDialog, answer: () -> Unit) {
+        withdraw(tab, question)
+        questions[tab to question] = dialog
+        dialog.setOnDismissListener {
+            questions.remove(tab to question, dialog)
+            answer()
+        }
+        dialog.show()
+    }
 
     fun contextMenu(tab: Tab, kind: Int, url: String?) {
         val view = tab.view ?: return
@@ -64,12 +84,12 @@ class PageDialogs(private val browser: LadybirdActivity) {
             tab.view?.impl?.alertClosed()
             return
         }
-        AlertDialog.Builder(browser)
+        val dialog = AlertDialog.Builder(browser)
             .setTitle(Store.siteOf(tab.url))
             .setMessage(message)
             .setPositiveButton(R.string.ok, null)
-            .setOnDismissListener { tab.view?.impl?.alertClosed() }
-            .show()
+            .create()
+        showQuestion(tab, WebViewImplementation.QUESTION_DIALOG, dialog) { tab.view?.impl?.alertClosed() }
     }
 
     fun pageConfirm(tab: Tab, message: String) {
@@ -78,13 +98,13 @@ class PageDialogs(private val browser: LadybirdActivity) {
             return
         }
         var accepted = false
-        AlertDialog.Builder(browser)
+        val dialog = AlertDialog.Builder(browser)
             .setTitle(Store.siteOf(tab.url))
             .setMessage(message)
             .setPositiveButton(R.string.ok) { _, _ -> accepted = true }
             .setNegativeButton(R.string.cancel, null)
-            .setOnDismissListener { tab.view?.impl?.confirmClosed(accepted) }
-            .show()
+            .create()
+        showQuestion(tab, WebViewImplementation.QUESTION_DIALOG, dialog) { tab.view?.impl?.confirmClosed(accepted) }
     }
 
     fun pagePrompt(tab: Tab, message: String, default: String) {
@@ -92,36 +112,36 @@ class PageDialogs(private val browser: LadybirdActivity) {
             tab.view?.impl?.promptClosed(null)
             return
         }
-        askText(message, default) { tab.view?.impl?.promptClosed(it) }
+        askText(tab, WebViewImplementation.QUESTION_DIALOG, message, default) { tab.view?.impl?.promptClosed(it) }
     }
 
-    private fun askText(title: String, initial: String, answer: (String?) -> Unit) {
+    private fun askText(tab: Tab, question: Int, title: String, initial: String, answer: (String?) -> Unit) {
         val input = EditText(browser).apply { setText(initial) }
         var result: String? = null
-        AlertDialog.Builder(browser)
+        val dialog = AlertDialog.Builder(browser)
             .setTitle(title)
             .setView(input)
             .setPositiveButton(R.string.ok) { _, _ -> result = input.text.toString() }
             .setNegativeButton(R.string.cancel, null)
-            .setOnDismissListener { answer(result) }
-            .show()
+            .create()
+        showQuestion(tab, question, dialog) { answer(result) }
     }
 
     fun pageSelect(tab: Tab, labels: Array<String>, ids: IntArray, enabled: BooleanArray, selectedIndex: Int) {
         var chosen = -1
-        AlertDialog.Builder(browser)
+        val dialog = AlertDialog.Builder(browser)
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
                 if (enabled[which]) {
                     chosen = ids[which]
                     dialog.dismiss()
                 }
             }
-            .setOnDismissListener { tab.view?.impl?.selectDropdownClosed(chosen) }
-            .show()
+            .create()
+        showQuestion(tab, WebViewImplementation.QUESTION_SELECT_DROPDOWN, dialog) { tab.view?.impl?.selectDropdownClosed(chosen) }
     }
 
     fun pageColor(tab: Tab, color: Int) {
-        askText(browser.getString(R.string.color_title), "#%06x".format(color and 0xffffff)) { text ->
+        askText(tab, QUESTION_COLOR, browser.getString(R.string.color_title), "#%06x".format(color and 0xffffff)) { text ->
             val picked = text?.let { runCatching { android.graphics.Color.parseColor(it.trim()) }.getOrNull() }
             tab.view?.impl?.colorPickerClosed(picked)
         }
@@ -129,7 +149,8 @@ class PageDialogs(private val browser: LadybirdActivity) {
 
     fun pageDate(tab: Tab, type: String, value: String) {
         if (type != "date") {
-            askText(browser.getString(R.string.field_value, type), value) { tab.view?.impl?.datePickerClosed(it) }
+            val title = browser.getString(R.string.field_value, type)
+            askText(tab, WebViewImplementation.QUESTION_DATE_PICKER, title, value) { tab.view?.impl?.datePickerClosed(it) }
             return
         }
         val initial = runCatching { java.time.LocalDate.parse(value) }.getOrDefault(java.time.LocalDate.now())
@@ -137,8 +158,7 @@ class PageDialogs(private val browser: LadybirdActivity) {
         val dialog = DatePickerDialog(browser, { _, year, month, day ->
             picked = "%04d-%02d-%02d".format(java.util.Locale.ROOT, year, month + 1, day)
         }, initial.year, initial.monthValue - 1, initial.dayOfMonth)
-        dialog.setOnDismissListener { tab.view?.impl?.datePickerClosed(picked) }
-        dialog.show()
+        showQuestion(tab, WebViewImplementation.QUESTION_DATE_PICKER, dialog) { tab.view?.impl?.datePickerClosed(picked) }
     }
 
     fun pageFiles(tab: Tab, types: Array<String>, multiple: Boolean) {
@@ -200,5 +220,6 @@ class PageDialogs(private val browser: LadybirdActivity) {
 
     companion object {
         const val PICK_FILES = 1
+        private const val QUESTION_COLOR = -1
     }
 }

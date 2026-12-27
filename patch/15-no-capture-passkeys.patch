@@ -1,5 +1,5 @@
 diff --git a/Libraries/LibWeb/HTML/Navigator.idl b/Libraries/LibWeb/HTML/Navigator.idl
-index 1f780c2..4813454 100644
+index 1f780c25ab4..4813454ccb1 100644
 --- a/Libraries/LibWeb/HTML/Navigator.idl
 +++ b/Libraries/LibWeb/HTML/Navigator.idl
 @@ -33,7 +33,7 @@ interface Navigator {
@@ -12,18 +12,18 @@ index 1f780c2..4813454 100644
      // https://w3c.github.io/battery/
      [SecureContext, Experimental] Promise<BatteryManager> getBattery();
 diff --git a/Libraries/LibWeb/MediaCapture/MediaDevices.idl b/Libraries/LibWeb/MediaCapture/MediaDevices.idl
-index ec509fd..7196574 100644
+index 3e45075f2f5..f46d7eb9b57 100644
 --- a/Libraries/LibWeb/MediaCapture/MediaDevices.idl
 +++ b/Libraries/LibWeb/MediaCapture/MediaDevices.idl
 @@ -9,5 +9,5 @@ interface MediaDevices : EventTarget {
-     [CreatesPromise, ImplementedIn=Rust] Promise<MediaStream> getUserMedia(optional MediaStreamConstraints constraints = {});
+     [CreatesPromise] Promise<MediaStream> getUserMedia(optional MediaStreamConstraints constraints = {});
  
      // https://w3c.github.io/mediacapture-screen-share/#mediadevices-additions
--    [CreatesPromise, ImplementedIn=Rust] Promise<MediaStream> getDisplayMedia(optional DisplayMediaStreamOptions options = {});
-+    [CreatesPromise, ImplementedIn=Rust, Experimental] Promise<MediaStream> getDisplayMedia(optional DisplayMediaStreamOptions options = {});
+-    [CreatesPromise] Promise<MediaStream> getDisplayMedia(optional DisplayMediaStreamOptions options = {});
++    [CreatesPromise, Experimental] Promise<MediaStream> getDisplayMedia(optional DisplayMediaStreamOptions options = {});
  };
 diff --git a/Libraries/LibWeb/WebAuthentication/PublicKeyCredential.idl b/Libraries/LibWeb/WebAuthentication/PublicKeyCredential.idl
-index 2c67627..2a0ee25 100644
+index 2c676278960..2a0ee25dd3b 100644
 --- a/Libraries/LibWeb/WebAuthentication/PublicKeyCredential.idl
 +++ b/Libraries/LibWeb/WebAuthentication/PublicKeyCredential.idl
 @@ -1,5 +1,5 @@
@@ -34,11 +34,11 @@ index 2c67627..2a0ee25 100644
      [SameObject] readonly attribute ArrayBuffer rawId;
      // NB: The response is an object of an interface that inherits from AuthenticatorResponse.
 diff --git a/UI/Android/build-native.sh b/UI/Android/build-native.sh
-index 74a19a5..149d6d2 100755
+index bdbb1e29cba..22a1591a3e7 100755
 --- a/UI/Android/build-native.sh
 +++ b/UI/Android/build-native.sh
-@@ -37,7 +37,7 @@ if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
-         "-DCMAKE_CXX_FLAGS=-std=c++23${LADYBIRD_ANDROID_PGO:+ -fprofile-use=$LADYBIRD_ANDROID_PGO -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date -Wno-backend-plugin}"
+@@ -42,7 +42,7 @@ if grep -q '^ENABLE_JS_JIT:BOOL=OFF' "$BUILD_DIR/CMakeCache.txt"; then
+     cmake -S . -B "$BUILD_DIR" -DENABLE_JS_JIT=ON
  fi
  
 -HELPERS=$(sed -n '/^set(ladybird_helper_processes/,/^)/p' Meta/CMake/ladybird_helper_processes.cmake | grep -v '[()]' | tr -d ' ')

@@ -9,6 +9,7 @@ apt-get update
 apt-get install -y --no-install-recommends clang-21 lld-21 llvm-21 libclang-rt-21-dev
 
 cd "$ENGINE"
+bash Meta/install-make.sh
 python3 - <<'PY'
 from pathlib import Path
 

@@ -25,6 +25,9 @@
     <string name="lock_unlock">Разблокировать</string>
     <string name="lock_title">Браузер закрыт</string>
     <string name="list_empty">Пусто</string>
+    <string name="menu_reload">Обновить</string>
+    <string name="menu_stop">Остановить</string>
+    <string name="menu_forward">Вперёд</string>
     <string name="menu_find">Найти на странице</string>
     <string name="menu_private">Приватная вкладка</string>
     <string name="menu_history">История</string>

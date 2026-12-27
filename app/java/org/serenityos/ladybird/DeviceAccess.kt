@@ -28,11 +28,13 @@ class DeviceAccess(private val browser: LadybirdActivity) {
         else -> 0
     }
 
-    fun requestCapture(device: Int) {
+    fun requestCapture(requestId: Long, device: Int) {
         browser.permissions.withAndroidPermission(arrayOf(capturePermission(device))) { granted ->
             if (!granted)
                 captureDenied[device] = true
-            browser.nativeCaptureAuthorizationChanged(device, captureAuthorization(device))
+            val authorization = captureAuthorization(device)
+            browser.nativeCaptureAuthorizationChanged(device, authorization)
+            browser.nativeCaptureRequestAnswered(requestId, authorization)
         }
     }
 

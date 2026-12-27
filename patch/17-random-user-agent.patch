@@ -1,5 +1,5 @@
 diff --git a/Libraries/LibFetch/Fetch/Infrastructure/HTTP.cpp b/Libraries/LibFetch/Fetch/Infrastructure/HTTP.cpp
-index 1ce66d1..973ad2b 100644
+index 1ce66d11bfc..973ad2b3cad 100644
 --- a/Libraries/LibFetch/Fetch/Infrastructure/HTTP.cpp
 +++ b/Libraries/LibFetch/Fetch/Infrastructure/HTTP.cpp
 @@ -6,6 +6,8 @@

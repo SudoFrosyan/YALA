@@ -26,6 +26,16 @@
             android:textColor="@color/muted"
             android:textSize="15sp"
             android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/suggestions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:background="@color/background"
+            android:clickable="true"
+            android:orientation="vertical"
+            android:visibility="gone" />
     </FrameLayout>
 
     <ProgressBar

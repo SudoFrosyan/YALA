@@ -1,8 +1,8 @@
 diff --git a/Libraries/LibWebView/HelperProcess.cpp b/Libraries/LibWebView/HelperProcess.cpp
-index 5e4f064..c5567cb 100644
+index 29c1aba547f..a0b5fdc622c 100644
 --- a/Libraries/LibWebView/HelperProcess.cpp
 +++ b/Libraries/LibWebView/HelperProcess.cpp
-@@ -223,7 +223,12 @@ static ErrorOr<ChildIdentity> launch_helper_process(StringView server_name, Vect
+@@ -232,7 +232,12 @@ static ErrorOr<ChildIdentity> launch_helper_process(StringView server_name, Vect
      // look the Browser up by name.
      // NB: The helper is told to do without its half of the sandbox exactly when it is launched without the other half.
      RefPtr<Core::ProcessLaunchSandbox> launch_sandbox;
@@ -17,7 +17,7 @@ index 5e4f064..c5567cb 100644
      else
          launch_sandbox = TRY(Sandbox::prepare_launch(sandbox_policy));
 diff --git a/Libraries/LibWebView/Process.cpp b/Libraries/LibWebView/Process.cpp
-index 11a1518..0018688 100644
+index 43ccab2e4b5..6f7c8a6f93e 100644
 --- a/Libraries/LibWebView/Process.cpp
 +++ b/Libraries/LibWebView/Process.cpp
 @@ -339,6 +339,8 @@ static bool is_sandboxed_on_android(ProcessType type)
@@ -30,7 +30,7 @@ index 11a1518..0018688 100644
          || type == ProcessType::MediaServer || type == ProcessType::VideoDecoderServer || type == ProcessType::Compositor
          || type == ProcessType::AudioServer || type == ProcessType::CameraServer;
 diff --git a/Services/Compositor/BackingStoreFactory.cpp b/Services/Compositor/BackingStoreFactory.cpp
-index 2b51cb7..25a8d51 100644
+index 2b51cb73330..25a8d516ea0 100644
 --- a/Services/Compositor/BackingStoreFactory.cpp
 +++ b/Services/Compositor/BackingStoreFactory.cpp
 @@ -10,6 +10,10 @@
@@ -66,7 +66,7 @@ index 2b51cb7..25a8d51 100644
  {
  #ifdef AK_OS_MACOS
 diff --git a/Services/Compositor/BackingStoreFactory.h b/Services/Compositor/BackingStoreFactory.h
-index b643cce..96fd0f7 100644
+index b643cce6c4f..96fd0f7e0bd 100644
 --- a/Services/Compositor/BackingStoreFactory.h
 +++ b/Services/Compositor/BackingStoreFactory.h
 @@ -42,4 +42,8 @@ ErrorOr<NewBackingStore> create_backing_store(RustFFI::StoreKind, Gfx::IntSize,
@@ -79,7 +79,7 @@ index b643cce..96fd0f7 100644
 +
  }
 diff --git a/Services/Compositor/SandboxLinux.cpp b/Services/Compositor/SandboxLinux.cpp
-index 014299b..2b13ffe 100644
+index 014299b5ce7..2b13ffe2a2f 100644
 --- a/Services/Compositor/SandboxLinux.cpp
 +++ b/Services/Compositor/SandboxLinux.cpp
 @@ -7,6 +7,9 @@

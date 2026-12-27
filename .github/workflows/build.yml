@@ -12,7 +12,7 @@ concurrency:
 
 env:
   ENGINE_REPO: kleops9/ladybird-android
-  ENGINE_REF: bd7b695282ad5c4919cf7e619db7386a227508d7
+  ENGINE_REF: ac87e7f69006a6eed867133f8aeea229b4f6c272
 
 jobs:
   apk:
@@ -90,6 +90,7 @@ jobs:
           if [ "$ENGINE_CACHED" != true ]; then
             sudo apt-get update
             sudo apt-get install -y autoconf autoconf-archive automake ccache libtool nasm pkg-config
+            sudo Meta/install-make.sh
           fi
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           (yes || true) | "$sdkmanager" --licenses > /dev/null

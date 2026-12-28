@@ -164,6 +164,7 @@
     <string name="noise_canvas_about">Незаметно меняет пиксели, которые читает сайт</string>
     <string name="noise_webgl">Шум в WebGL</string>
     <string name="noise_webgl_about">То же для 3D-картинки</string>
+    <string name="data_restarting">Удалено. Перезапуск через несколько секунд</string>
     <string name="noise_metrics">Шум в размерах и математике</string>
     <string name="noise_metrics_about">Чуть меняет размеры текста и результаты Math</string>
     <string name="noise_audio">Шум в звуке</string>

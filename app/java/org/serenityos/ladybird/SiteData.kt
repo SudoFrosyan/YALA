@@ -4,6 +4,10 @@ import android.app.AlertDialog
 import android.net.Uri
 
 class SiteData(private val browser: LadybirdActivity) {
+    private companion object {
+        const val RESTART_DELAY = 6000L
+    }
+
     fun ask() {
         AlertDialog.Builder(browser)
             .setTitle(R.string.data_title)
@@ -86,7 +90,8 @@ class SiteData(private val browser: LadybirdActivity) {
         browser.clearBrowsingData()
         browser.sitePermissionDecisions().forEach { browser.setSitePermission(it.origin, it.permission, "") }
         browser.store.forget { true }
-        browser.tabs.active?.view?.impl?.reload()
+        browser.toast(browser.getString(R.string.data_restarting))
+        browser.window.decorView.postDelayed({ browser.restart() }, RESTART_DELAY)
     }
 
     private fun confirm(question: String, action: () -> Unit) {

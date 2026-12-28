@@ -2,6 +2,7 @@ package org.serenityos.ladybird
 
 import android.content.Context
 import android.net.Uri
+import android.view.WindowManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -92,9 +93,10 @@ class EngineConfig(private val context: Context, private val settings: Settings)
     }
 
     private fun randomScreen(): String {
-        val metrics = context.resources.displayMetrics
-        val width = (metrics.widthPixels / metrics.density).roundToInt()
-        val height = (metrics.heightPixels / metrics.density).roundToInt() - listOf(0, 20, 40).random()
+        val density = context.resources.displayMetrics.density
+        val bounds = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+        val width = (bounds.width() / density).roundToInt()
+        val height = (bounds.height() / density).roundToInt() - listOf(0, 20, 40).random()
         return "${width}x$height"
     }
 

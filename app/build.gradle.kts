@@ -14,7 +14,7 @@ android {
     ndkVersion = "29.0.13599879"
 
     defaultConfig {
-        applicationId = "io.github.frosyan.browser"
+        applicationId = "folyan.yala"
         minSdk = 30
         targetSdk = 35
         versionCode = buildNumber

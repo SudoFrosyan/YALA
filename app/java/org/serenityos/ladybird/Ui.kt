@@ -31,6 +31,7 @@ class Row(
     val subtitle: String,
     val open: () -> Unit,
     val remove: (() -> Unit)?,
+    val header: Boolean = false,
 )
 
 class ListView(val root: View, val fill: () -> Unit)
@@ -52,7 +53,10 @@ fun Activity.listView(title: String, rows: () -> List<Row>, footer: String? = nu
         empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         for (item in items) {
             val line = layoutInflater.inflate(R.layout.list_row, list, false)
-            line.findViewById<TextView>(R.id.title).text = item.title
+            val heading = line.findViewById<TextView>(R.id.title)
+            heading.text = item.title
+            if (item.header)
+                heading.setTextColor(getColor(R.color.muted))
             val subtitle = line.findViewById<TextView>(R.id.subtitle)
             subtitle.text = item.subtitle
             subtitle.visibility = if (item.subtitle.isEmpty()) View.GONE else View.VISIBLE

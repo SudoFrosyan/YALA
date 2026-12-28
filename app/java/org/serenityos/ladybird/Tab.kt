@@ -123,9 +123,10 @@ class Tab(
 
     override fun onFaviconChange(favicon: Bitmap) {}
     override fun onThemeColorChange(color: Int) {}
-    override fun onPullToRefresh(progress: Float) {}
+    override fun onPullToRefresh(progress: Float) = browser.ui.pull(this, progress)
 
     override fun onPullToRefreshEnd(refresh: Boolean) {
+        browser.ui.pull(this, 0f)
         if (refresh)
             view?.impl?.reload()
     }

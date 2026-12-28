@@ -17,13 +17,25 @@ class PermissionPrompts(private val browser: LadybirdActivity) {
             tab.view?.impl?.answerPermissionRequest(answerId, WebViewImplementation.PROMPT_DISMISSED)
             return
         }
+        val (kind, question) = when (permission) {
+            WebViewImplementation.PERMISSION_CAMERA -> SitePermission.CAMERA to R.string.permission_camera
+            WebViewImplementation.PERMISSION_GEOLOCATION -> SitePermission.LOCATION to R.string.permission_location
+            WebViewImplementation.PERMISSION_MICROPHONE -> SitePermission.MICROPHONE to R.string.permission_microphone
+            else -> SitePermission.NOTIFICATIONS to R.string.permission_notifications
+        }
+        val preset = browser.settings.permissionDefault(kind)
+        if (preset == PermissionDefault.DENY) {
+            tab.view?.impl?.answerPermissionRequest(answerId, WebViewImplementation.PROMPT_DISMISSED)
+            return
+        }
+        if (preset == PermissionDefault.ALLOW && !systemDenied) {
+            val outcome = if (kind == SitePermission.NOTIFICATIONS) WebViewImplementation.PROMPT_ALLOW_ALWAYS
+            else WebViewImplementation.PROMPT_ALLOW_ONCE
+            grant(tab, answerId, permission, outcome)
+            return
+        }
         val site = Store.siteOf(origin) ?: origin
-        val what = when (permission) {
-            WebViewImplementation.PERMISSION_CAMERA -> R.string.permission_camera
-            WebViewImplementation.PERMISSION_GEOLOCATION -> R.string.permission_location
-            WebViewImplementation.PERMISSION_MICROPHONE -> R.string.permission_microphone
-            else -> R.string.permission_notifications
-        }.let { browser.getString(it) }
+        val what = browser.getString(question)
         var outcome = WebViewImplementation.PROMPT_DISMISSED
         val builder = AlertDialog.Builder(browser).setTitle(site)
         if (systemDenied) {
@@ -41,25 +53,28 @@ class PermissionPrompts(private val browser: LadybirdActivity) {
         dialog.setOnDismissListener {
             permissionPrompts.remove(tab, dialog)
             val allowed = outcome == WebViewImplementation.PROMPT_ALLOW_ALWAYS || outcome == WebViewImplementation.PROMPT_ALLOW_ONCE
-            if (!allowed) {
+            if (allowed)
+                grant(tab, answerId, permission, outcome)
+            else
                 tab.view?.impl?.answerPermissionRequest(answerId, outcome)
-            } else {
-                val needed = when {
-                    permission == WebViewImplementation.PERMISSION_CAMERA -> arrayOf(Manifest.permission.CAMERA)
-                    permission == WebViewImplementation.PERMISSION_NOTIFICATIONS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
-                        arrayOf(Manifest.permission.POST_NOTIFICATIONS)
-                    else -> emptyArray()
-                }
-                withAndroidPermission(needed) { granted ->
-                    tab.view?.impl?.answerPermissionRequest(answerId, if (granted) outcome else WebViewImplementation.PROMPT_DISMISSED)
-                }
-            }
         }
         permissionPrompts[tab] = dialog
         dialog.show()
         val buttons = listOfNotNull(dialog.getButton(AlertDialog.BUTTON_POSITIVE), dialog.getButton(AlertDialog.BUTTON_NEUTRAL))
         buttons.forEach { it.isEnabled = false }
         browser.window.decorView.postDelayed({ buttons.forEach { it.isEnabled = true } }, 600)
+    }
+
+    private fun grant(tab: Tab, answerId: Long, permission: Int, outcome: Int) {
+        val needed = when {
+            permission == WebViewImplementation.PERMISSION_CAMERA -> arrayOf(Manifest.permission.CAMERA)
+            permission == WebViewImplementation.PERMISSION_NOTIFICATIONS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS)
+            else -> emptyArray()
+        }
+        withAndroidPermission(needed) { granted ->
+            tab.view?.impl?.answerPermissionRequest(answerId, if (granted) outcome else WebViewImplementation.PROMPT_DISMISSED)
+        }
     }
 
     fun cancelAll() {

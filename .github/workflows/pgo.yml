@@ -12,7 +12,7 @@ concurrency:
 
 env:
   ENGINE_REPO: kleops9/ladybird-android
-  ENGINE_REF: ac87e7f69006a6eed867133f8aeea229b4f6c272
+  ENGINE_REF: f5fb847c2dbb44998c73d9868d01708e6a5ace61
   WEB_BENCHMARKS_REF: a800d045ba6a729af2d8f9693d9b6f5449d2b4af
   CI_IMAGE: ghcr.io/ladybirdbrowser/ladybird-ci:2026.12.01@sha256:29aa65d36daeedf9453856b3cf65175aea193b1ba6c845b82cc6c3c4b1857e81
 

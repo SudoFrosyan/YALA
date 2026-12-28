@@ -310,7 +310,14 @@ class LadybirdActivity : Activity() {
 
     private fun onWindowRequest(requestId: Long, kind: Int, viewId: Long) {
         val tab = tabs.all.firstOrNull { it.readyImpl?.viewId == viewId }
-        if (kind == WINDOW_REQUEST_ACTIVATE_TAB && tab != null) {
+        if (kind == WINDOW_REQUEST_REMOVE_TAB && tab != null) {
+            window.decorView.post {
+                val closes = tab.readyImpl?.confirmExtensionClose() == true
+                if (closes)
+                    tabs.close(tab)
+                nativeWindowRequestDone(requestId, if (closes) null else getString(R.string.action_unsupported))
+            }
+        } else if (kind == WINDOW_REQUEST_ACTIVATE_TAB && tab != null) {
             tabs.show(tab)
             nativeWindowRequestDone(requestId, null)
         } else {
@@ -363,6 +370,7 @@ class LadybirdActivity : Activity() {
 
     companion object {
         private const val WINDOW_REQUEST_ACTIVATE_TAB = 1
+        private const val WINDOW_REQUEST_REMOVE_TAB = 6
 
         init {
             System.loadLibrary("ladybird")

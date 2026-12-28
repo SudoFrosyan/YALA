@@ -1,5 +1,5 @@
 diff --git a/UI/Android/src/main/cpp/HubConnection.cpp b/UI/Android/src/main/cpp/HubConnection.cpp
-index 3cc131d93fc..f7157c1bb9e 100644
+index b5d9759e26..8c876b53dd 100644
 --- a/UI/Android/src/main/cpp/HubConnection.cpp
 +++ b/UI/Android/src/main/cpp/HubConnection.cpp
 @@ -141,6 +141,8 @@ ErrorOr<NonnullRefPtr<HubConnection>> HubConnection::launch(ByteString const& na

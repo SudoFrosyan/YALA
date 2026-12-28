@@ -17,6 +17,7 @@ class BrowserUi(private val browser: LadybirdActivity) {
     private lateinit var content: FrameLayout
     private lateinit var crashed: View
     private lateinit var progress: ProgressBar
+    private lateinit var arrow: PullArrow
     private lateinit var bar: View
     private lateinit var address: EditText
     private lateinit var counter: TextView
@@ -36,6 +37,7 @@ class BrowserUi(private val browser: LadybirdActivity) {
         content = browser.findViewById(R.id.content)
         crashed = browser.findViewById(R.id.crashed)
         progress = browser.findViewById(R.id.progress)
+        arrow = browser.findViewById(R.id.pull)
         bar = browser.findViewById(R.id.bar)
         address = browser.findViewById(R.id.address)
         counter = browser.findViewById(R.id.counter)
@@ -136,7 +138,13 @@ class BrowserUi(private val browser: LadybirdActivity) {
         content.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
+    fun pull(tab: Tab, progress: Float) {
+        if (tab === browser.tabs.active)
+            arrow.pull(progress)
+    }
+
     fun clearPage() {
+        arrow.pull(0f)
         content.removeAllViews()
         crashed.visibility = View.GONE
     }

@@ -1,5 +1,5 @@
 diff --git a/Libraries/LibWeb/Bindings/Rust/src/web_rtc/rtc_peer_connection.rs b/Libraries/LibWeb/Bindings/Rust/src/web_rtc/rtc_peer_connection.rs
-index 465e2fd8082..665d917de25 100644
+index c041ce0553..f9142a0fe0 100644
 --- a/Libraries/LibWeb/Bindings/Rust/src/web_rtc/rtc_peer_connection.rs
 +++ b/Libraries/LibWeb/Bindings/Rust/src/web_rtc/rtc_peer_connection.rs
 @@ -229,12 +229,13 @@ impl Configuration {

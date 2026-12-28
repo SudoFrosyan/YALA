@@ -1,5 +1,5 @@
 diff --git a/UI/Android/src/main/cpp/LadybirdActivity.cpp b/UI/Android/src/main/cpp/LadybirdActivity.cpp
-index eaacd65ff80..1e5ea5762b4 100644
+index eaacd65ff8..1e5ea5762b 100644
 --- a/UI/Android/src/main/cpp/LadybirdActivity.cpp
 +++ b/UI/Android/src/main/cpp/LadybirdActivity.cpp
 @@ -828,6 +828,14 @@ Java_org_serenityos_ladybird_LadybirdActivity_nativeResumePausedMedia(JNIEnv*, j

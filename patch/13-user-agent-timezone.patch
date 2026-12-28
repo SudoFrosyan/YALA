@@ -1,5 +1,5 @@
 diff --git a/UI/Android/src/main/cpp/HubConnection.cpp b/UI/Android/src/main/cpp/HubConnection.cpp
-index f7157c1bb9e..2b1c4b612d2 100644
+index 8c876b53dd..6b47dafa9c 100644
 --- a/UI/Android/src/main/cpp/HubConnection.cpp
 +++ b/UI/Android/src/main/cpp/HubConnection.cpp
 @@ -143,6 +143,8 @@ ErrorOr<NonnullRefPtr<HubConnection>> HubConnection::launch(ByteString const& na
@@ -12,7 +12,7 @@ index f7157c1bb9e..2b1c4b612d2 100644
  
      Core::ProcessSpawnOptions spawn_options {
 diff --git a/UI/Android/src/main/cpp/WebViewImplementationNativeJNI.cpp b/UI/Android/src/main/cpp/WebViewImplementationNativeJNI.cpp
-index b9cd7bbe85a..aab3bffa7a3 100644
+index fc3e915c26..ef361e31f8 100644
 --- a/UI/Android/src/main/cpp/WebViewImplementationNativeJNI.cpp
 +++ b/UI/Android/src/main/cpp/WebViewImplementationNativeJNI.cpp
 @@ -18,6 +18,8 @@

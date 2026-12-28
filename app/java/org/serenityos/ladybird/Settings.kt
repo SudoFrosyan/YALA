@@ -1,18 +1,17 @@
 package org.serenityos.ladybird
 
 import android.content.Context
-import android.os.Build
 import java.util.TimeZone
 
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     var jit: Boolean
-        get() = prefs.getBoolean("jit", false)
+        get() = prefs.getBoolean("jit", true)
         set(value) = save("jit", value)
 
     var cpuPainting: Boolean
-        get() = prefs.getBoolean("cpuPainting", Build.VERSION.SDK_INT <= Build.VERSION_CODES.R)
+        get() = prefs.getBoolean("cpuPainting", false)
         set(value) = save("cpuPainting", value)
 
     var unsandboxedGpu: Boolean
@@ -32,7 +31,7 @@ class Settings(context: Context) {
         set(value) = save("saveMemory", value)
 
     var debugLog: Boolean
-        get() = prefs.getBoolean("debugLog", true)
+        get() = prefs.getBoolean("debugLog", false)
         set(value) = save("debugLog", value)
 
     var devTools: Boolean
@@ -81,6 +80,16 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("randomUserAgent", false)
         set(value) = save("randomUserAgent", value)
 
+    var autoTimezone: Boolean
+        get() = prefs.getBoolean("autoTimezone", false)
+        set(value) = save("autoTimezone", value)
+
+    var lastTimezone: String
+        get() = prefs.getString("lastTimezone", "").orEmpty()
+        set(value) {
+            prefs.edit().putString("lastTimezone", value).commit()
+        }
+
     var desktop: Boolean
         get() = prefs.getBoolean("desktop", false)
         set(value) = save("desktop", value)
@@ -118,6 +127,18 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("restarting", false)
         set(value) = save("restarting", value)
 
+    fun isHidden(menuItem: String) = prefs.getBoolean("hidden.$menuItem", false)
+
+    fun setHidden(menuItem: String, hidden: Boolean) = save("hidden.$menuItem", hidden)
+
+    fun permissionDefault(kind: SitePermission): PermissionDefault =
+        PermissionDefault.entries.firstOrNull { it.name == prefs.getString("permission.${kind.key}", null) }
+            ?: PermissionDefault.ASK
+
+    fun setPermissionDefault(kind: SitePermission, value: PermissionDefault) {
+        prefs.edit().putString("permission.${kind.key}", value.name).commit()
+    }
+
     fun fingerprint(field: Fingerprint): String = prefs.getString("fp.${field.name}", "").orEmpty()
 
     fun setFingerprint(field: Fingerprint, value: String) {
@@ -127,6 +148,19 @@ class Settings(context: Context) {
     private fun save(key: String, value: Boolean) {
         prefs.edit().putBoolean(key, value).commit()
     }
+}
+
+enum class PermissionDefault(val title: Int) {
+    ASK(R.string.default_ask),
+    ALLOW(R.string.default_allow),
+    DENY(R.string.default_deny),
+}
+
+enum class SitePermission(val key: String, val title: Int) {
+    CAMERA("camera", R.string.camera),
+    MICROPHONE("microphone", R.string.microphone),
+    LOCATION("geolocation", R.string.location),
+    NOTIFICATIONS("notifications", R.string.notifications),
 }
 
 enum class ClearOnExit(val title: Int) {

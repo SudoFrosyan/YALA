@@ -6,9 +6,13 @@ import android.view.WindowManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.SecureRandom
 import java.util.Locale
+import java.util.TimeZone
 import java.util.zip.ZipFile
+import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
 class EngineConfig(private val context: Context, private val settings: Settings) {
@@ -86,12 +90,26 @@ class EngineConfig(private val context: Context, private val settings: Settings)
             seed(settings.randomUserAgent && own(Fingerprint.USER_AGENT) == null))
         set("LADYBIRD_BLOCK_THIRD_PARTY_COOKIES", if (settings.blockThirdPartyCookies) "1" else null)
         set("LADYBIRD_HIDE_FONTS", if (settings.hideFonts) "1" else null)
-        set("LADYBIRD_TIMEZONE", own(Fingerprint.TIMEZONE))
+        set("LADYBIRD_TIMEZONE", own(Fingerprint.TIMEZONE) ?: if (settings.autoTimezone) timezoneByAddress() else null)
         set("LADYBIRD_CORES", own(Fingerprint.CORES)
             ?: if (settings.randomUserAgent) listOf(4, 6, 8).random().toString() else null)
         set("LADYBIRD_SCREEN", own(Fingerprint.SCREEN) ?: if (settings.randomUserAgent) randomScreen() else null)
         set("LADYBIRD_GL_VENDOR", own(Fingerprint.GL_VENDOR) ?: if (settings.hideGpu) "ARM" else null)
         set("LADYBIRD_GL_RENDERER", own(Fingerprint.GL_RENDERER) ?: if (settings.hideGpu) "Mali-G57 MC2" else null)
+    }
+
+    private fun timezoneByAddress(): String? {
+        val request = thread {
+            runCatching {
+                val connection = URL("https://ipwho.is/?fields=timezone").openConnection() as HttpURLConnection
+                connection.connectTimeout = 2000
+                connection.readTimeout = 2000
+                val answer = connection.inputStream.bufferedReader().use { it.readText() }
+                JSONObject(answer).getJSONObject("timezone").getString("id")
+            }.getOrNull()?.takeIf { it in TimeZone.getAvailableIDs() }?.let { settings.lastTimezone = it }
+        }
+        request.join(3000)
+        return settings.lastTimezone.ifEmpty { null }
     }
 
     private fun randomScreen(): String {

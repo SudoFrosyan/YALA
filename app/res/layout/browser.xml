@@ -17,6 +17,13 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
+        <org.serenityos.ladybird.PullArrow
+            android:id="@+id/pull"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="top|center_horizontal"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/crashed"
             android:layout_width="match_parent"

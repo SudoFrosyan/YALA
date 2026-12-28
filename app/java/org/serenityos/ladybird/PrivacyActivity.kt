@@ -38,6 +38,9 @@ class PrivacyActivity : ScreenActivity() {
             toggle(R.string.random_agent, settings.randomUserAgent, R.string.random_agent_about) {
                 settings.randomUserAgent = !settings.randomUserAgent
             },
+            toggle(R.string.auto_timezone, settings.autoTimezone, R.string.auto_timezone_about) {
+                settings.autoTimezone = !settings.autoTimezone
+            },
             toggle(R.string.hide_gpu, settings.hideGpu, R.string.hide_gpu_about) {
                 settings.hideGpu = !settings.hideGpu
             },
@@ -60,9 +63,21 @@ class PrivacyActivity : ScreenActivity() {
             }, remove = null),
         ) + Fingerprint.entries.map { field ->
             val value = settings.fingerprint(field)
-            Row(getString(if (value.isEmpty()) R.string.fp_real else R.string.fp_custom, getString(field.title)),
+            val state = when {
+                value.isNotEmpty() -> R.string.fp_custom
+                isSpoofed(field) -> R.string.fp_spoofed
+                else -> R.string.fp_real
+            }
+            Row(getString(state, getString(field.title)),
                 value.ifEmpty { getString(R.string.fp_tap) }, open = { editFingerprint(field) }, remove = null)
         }
+    }
+
+    private fun isSpoofed(field: Fingerprint): Boolean = when (field) {
+        Fingerprint.USER_AGENT, Fingerprint.CORES, Fingerprint.SCREEN -> browser.settings.randomUserAgent
+        Fingerprint.GL_VENDOR, Fingerprint.GL_RENDERER -> browser.settings.hideGpu
+        Fingerprint.TIMEZONE -> browser.settings.autoTimezone
+        Fingerprint.LANGUAGES -> false
     }
 
     private fun switchLock() {

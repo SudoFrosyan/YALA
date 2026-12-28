@@ -51,10 +51,6 @@ class PageDialogs(private val browser: LadybirdActivity) {
             items.add(browser.getString(R.string.menu_open_outside) to { browser.links.openOutside(url) })
             items.add(browser.getString(R.string.download) to { askDownload(url, "", "", tab.url) })
             items.add(browser.getString(R.string.copy_link) to { browser.copyText(url) })
-            items.add(browser.getString(R.string.share) to {
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
-                browser.startActivity(Intent.createChooser(send, null))
-            })
         } else {
             return
         }
@@ -141,7 +137,7 @@ class PageDialogs(private val browser: LadybirdActivity) {
     }
 
     fun pageColor(tab: Tab, color: Int) {
-        askText(tab, QUESTION_COLOR, browser.getString(R.string.color_title), "#%06x".format(color and 0xffffff)) { text ->
+        askText(tab, WebViewImplementation.QUESTION_COLOR_PICKER, browser.getString(R.string.color_title), "#%06x".format(color and 0xffffff)) { text ->
             val picked = text?.let { runCatching { android.graphics.Color.parseColor(it.trim()) }.getOrNull() }
             tab.view?.impl?.colorPickerClosed(picked)
         }
@@ -220,6 +216,5 @@ class PageDialogs(private val browser: LadybirdActivity) {
 
     companion object {
         const val PICK_FILES = 1
-        private const val QUESTION_COLOR = -1
     }
 }

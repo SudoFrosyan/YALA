@@ -16,6 +16,12 @@ class SettingsActivity : ScreenActivity() {
             Row(getString(R.string.settings_privacy), getString(R.string.settings_privacy_about), open = {
                 startActivity(Intent(this, PrivacyActivity::class.java))
             }, remove = null),
+            Row(getString(R.string.permissions_title), getString(R.string.permissions_about), open = {
+                startActivity(Intent(this, SitePermissionsActivity::class.java))
+            }, remove = null),
+            Row(getString(R.string.menu_items_title), getString(R.string.menu_items_hint), open = {
+                startActivity(Intent(this, MenuItemsActivity::class.java))
+            }, remove = null),
             Row(
                 getString(if (settings.cpuPainting) R.string.painting_cpu else R.string.painting_gpu),
                 getString(if (old) R.string.painting_about_old else R.string.painting_about),

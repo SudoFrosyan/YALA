@@ -1,5 +1,5 @@
 diff --git a/Libraries/LibJS/Rust/src/runtime/math_object.rs b/Libraries/LibJS/Rust/src/runtime/math_object.rs
-index 604aceffc17..7823dbcb887 100644
+index 604aceffc1..7823dbcb88 100644
 --- a/Libraries/LibJS/Rust/src/runtime/math_object.rs
 +++ b/Libraries/LibJS/Rust/src/runtime/math_object.rs
 @@ -981,6 +981,26 @@ pub(crate) fn round_to_binary16(number: f64) -> f64 {
@@ -199,7 +199,7 @@ index 604aceffc17..7823dbcb887 100644
 +    blur(math::tanh(number))
  }
 diff --git a/Libraries/LibWeb/Bindings/Rust/src/dom/element.rs b/Libraries/LibWeb/Bindings/Rust/src/dom/element.rs
-index d0162c51719..eaeda98cf1a 100644
+index d0162c5171..eaeda98cf1 100644
 --- a/Libraries/LibWeb/Bindings/Rust/src/dom/element.rs
 +++ b/Libraries/LibWeb/Bindings/Rust/src/dom/element.rs
 @@ -786,15 +786,29 @@ pub(crate) fn computed_style_map(
@@ -252,7 +252,7 @@ index d0162c51719..eaeda98cf1a 100644
          }));
      }
 diff --git a/Libraries/LibWeb/Bindings/Rust/src/dom/range.rs b/Libraries/LibWeb/Bindings/Rust/src/dom/range.rs
-index 13fb98f5fe5..417e77bea72 100644
+index 13fb98f5fe..417e77bea7 100644
 --- a/Libraries/LibWeb/Bindings/Rust/src/dom/range.rs
 +++ b/Libraries/LibWeb/Bindings/Rust/src/dom/range.rs
 @@ -11,6 +11,7 @@
@@ -280,7 +280,7 @@ index 13fb98f5fe5..417e77bea72 100644
  
  // https://dom.spec.whatwg.org/#concept-live-range
 diff --git a/Libraries/LibWeb/Bindings/Rust/src/html/navigator_mixins.rs b/Libraries/LibWeb/Bindings/Rust/src/html/navigator_mixins.rs
-index 1cf7d91f036..3b1e7d83fab 100644
+index 1cf7d91f03..3b1e7d83fa 100644
 --- a/Libraries/LibWeb/Bindings/Rust/src/html/navigator_mixins.rs
 +++ b/Libraries/LibWeb/Bindings/Rust/src/html/navigator_mixins.rs
 @@ -285,6 +285,12 @@ pub(crate) fn hardware_concurrency() -> u64 {
@@ -297,7 +297,7 @@ index 1cf7d91f036..3b1e7d83fab 100644
      // only the most significant bit can be set and the rest are zeros (nearest power of two).
      let memory_in_bytes = web_html_physical_memory_bytes();
 diff --git a/Libraries/LibWeb/Bindings/Rust/src/web_gl/extensions.rs b/Libraries/LibWeb/Bindings/Rust/src/web_gl/extensions.rs
-index cfa51e5600f..5c86155cbfc 100644
+index cfa51e5600..5c86155cbf 100644
 --- a/Libraries/LibWeb/Bindings/Rust/src/web_gl/extensions.rs
 +++ b/Libraries/LibWeb/Bindings/Rust/src/web_gl/extensions.rs
 @@ -183,11 +183,35 @@ fn is_supported(context: &ContextState, extension: &Extension) -> bool {

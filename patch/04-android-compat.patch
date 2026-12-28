@@ -1,5 +1,5 @@
 diff --git a/AK/Format.cpp b/AK/Format.cpp
-index 3eb86fcdf06..a912c340cea 100644
+index 3eb86fcdf0..a912c340ce 100644
 --- a/AK/Format.cpp
 +++ b/AK/Format.cpp
 @@ -1259,3 +1259,27 @@ template struct Formatter<long long, void>;

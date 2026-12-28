@@ -106,6 +106,10 @@
             android:exported="false"
             android:theme="@style/Theme.Browser.Screen" />
         <activity
+            android:name=".MenuItemsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Browser.Screen" />
+        <activity
             android:name=".CookiesActivity"
             android:exported="false"
             android:theme="@style/Theme.Browser.Screen" />

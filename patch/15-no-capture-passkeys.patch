@@ -1,5 +1,5 @@
 diff --git a/Libraries/LibWeb/HTML/Navigator.idl b/Libraries/LibWeb/HTML/Navigator.idl
-index 1f780c25ab4..4813454ccb1 100644
+index 1f780c25ab..4813454ccb 100644
 --- a/Libraries/LibWeb/HTML/Navigator.idl
 +++ b/Libraries/LibWeb/HTML/Navigator.idl
 @@ -33,7 +33,7 @@ interface Navigator {
@@ -12,7 +12,7 @@ index 1f780c25ab4..4813454ccb1 100644
      // https://w3c.github.io/battery/
      [SecureContext, Experimental] Promise<BatteryManager> getBattery();
 diff --git a/Libraries/LibWeb/MediaCapture/MediaDevices.idl b/Libraries/LibWeb/MediaCapture/MediaDevices.idl
-index 3e45075f2f5..f46d7eb9b57 100644
+index 3e45075f2f..f46d7eb9b5 100644
 --- a/Libraries/LibWeb/MediaCapture/MediaDevices.idl
 +++ b/Libraries/LibWeb/MediaCapture/MediaDevices.idl
 @@ -9,5 +9,5 @@ interface MediaDevices : EventTarget {
@@ -23,7 +23,7 @@ index 3e45075f2f5..f46d7eb9b57 100644
 +    [CreatesPromise, Experimental] Promise<MediaStream> getDisplayMedia(optional DisplayMediaStreamOptions options = {});
  };
 diff --git a/Libraries/LibWeb/WebAuthentication/PublicKeyCredential.idl b/Libraries/LibWeb/WebAuthentication/PublicKeyCredential.idl
-index 2c676278960..2a0ee25dd3b 100644
+index 2c67627896..2a0ee25dd3 100644
 --- a/Libraries/LibWeb/WebAuthentication/PublicKeyCredential.idl
 +++ b/Libraries/LibWeb/WebAuthentication/PublicKeyCredential.idl
 @@ -1,5 +1,5 @@
@@ -34,11 +34,11 @@ index 2c676278960..2a0ee25dd3b 100644
      [SameObject] readonly attribute ArrayBuffer rawId;
      // NB: The response is an object of an interface that inherits from AuthenticatorResponse.
 diff --git a/UI/Android/build-native.sh b/UI/Android/build-native.sh
-index bdbb1e29cba..22a1591a3e7 100755
+index d8a39172db..49417cb451 100755
 --- a/UI/Android/build-native.sh
 +++ b/UI/Android/build-native.sh
-@@ -42,7 +42,7 @@ if grep -q '^ENABLE_JS_JIT:BOOL=OFF' "$BUILD_DIR/CMakeCache.txt"; then
-     cmake -S . -B "$BUILD_DIR" -DENABLE_JS_JIT=ON
+@@ -47,7 +47,7 @@ if ! grep -q '^LADYBIRD_ENABLE_RUST_LTO:' "$BUILD_DIR/CMakeCache.txt"; then
+     cmake -S . -B "$BUILD_DIR" -DLADYBIRD_ENABLE_RUST_LTO=ON
  fi
  
 -HELPERS=$(sed -n '/^set(ladybird_helper_processes/,/^)/p' Meta/CMake/ladybird_helper_processes.cmake | grep -v '[()]' | tr -d ' ')

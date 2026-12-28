@@ -12,7 +12,7 @@ concurrency:
 
 env:
   ENGINE_REPO: kleops9/ladybird-android
-  ENGINE_REF: ac87e7f69006a6eed867133f8aeea229b4f6c272
+  ENGINE_REF: f5fb847c2dbb44998c73d9868d01708e6a5ace61
 
 jobs:
   apk:

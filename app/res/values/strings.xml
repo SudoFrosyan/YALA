@@ -172,8 +172,8 @@
     <string name="block_cookies_about">Свои входы на сайтах остаются. Встроенные окна входа могут не работать</string>
     <string name="https_only">Только HTTPS</string>
     <string name="https_only_about">Сайты без шифрования открываются после предупреждения</string>
-    <string name="random_agent">Случайный User-Agent</string>
-    <string name="random_agent_about">У каждого сайта свой, после перезапуска другой. Больше капч и возможны разлогины</string>
+    <string name="random_agent">Случайное устройство</string>
+    <string name="random_agent_about">User-Agent свой на каждый сайт, ядра и высота экрана меняются после перезапуска</string>
     <string name="hide_gpu">Скрыть видеочип</string>
     <string name="hide_gpu_about">Вместо модели GPU сайт получает общее название</string>
     <string name="hide_fonts">Только стандартные шрифты</string>

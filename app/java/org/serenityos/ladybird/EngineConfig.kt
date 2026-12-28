@@ -8,6 +8,7 @@ import java.io.File
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.zip.ZipFile
+import kotlin.math.roundToInt
 
 class EngineConfig(private val context: Context, private val settings: Settings) {
     fun applySettings(update: (String) -> Unit) {
@@ -83,10 +84,18 @@ class EngineConfig(private val context: Context, private val settings: Settings)
         set("LADYBIRD_BLOCK_THIRD_PARTY_COOKIES", if (settings.blockThirdPartyCookies) "1" else null)
         set("LADYBIRD_HIDE_FONTS", if (settings.hideFonts) "1" else null)
         set("LADYBIRD_TIMEZONE", own(Fingerprint.TIMEZONE))
-        set("LADYBIRD_CORES", own(Fingerprint.CORES))
-        set("LADYBIRD_SCREEN", own(Fingerprint.SCREEN))
-        set("LADYBIRD_GL_VENDOR", own(Fingerprint.GL_VENDOR) ?: if (settings.hideGpu) "WebKit" else null)
-        set("LADYBIRD_GL_RENDERER", own(Fingerprint.GL_RENDERER) ?: if (settings.hideGpu) "WebKit WebGL" else null)
+        set("LADYBIRD_CORES", own(Fingerprint.CORES)
+            ?: if (settings.randomUserAgent) listOf(4, 6, 8).random().toString() else null)
+        set("LADYBIRD_SCREEN", own(Fingerprint.SCREEN) ?: if (settings.randomUserAgent) randomScreen() else null)
+        set("LADYBIRD_GL_VENDOR", own(Fingerprint.GL_VENDOR) ?: if (settings.hideGpu) "ARM" else null)
+        set("LADYBIRD_GL_RENDERER", own(Fingerprint.GL_RENDERER) ?: if (settings.hideGpu) "Mali-G57 MC2" else null)
+    }
+
+    private fun randomScreen(): String {
+        val metrics = context.resources.displayMetrics
+        val width = (metrics.widthPixels / metrics.density).roundToInt()
+        val height = (metrics.heightPixels / metrics.density).roundToInt() - listOf(0, 20, 40).random()
+        return "${width}x$height"
     }
 
     fun unpackResources(root: File) = with(context) {

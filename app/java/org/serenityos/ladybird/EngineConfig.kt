@@ -76,6 +76,8 @@ class EngineConfig(private val context: Context, private val settings: Settings)
         set("LADYBIRD_NOISE_CANVAS", seed(settings.noiseCanvas))
         set("LADYBIRD_NOISE_WEBGL", seed(settings.noiseWebgl))
         set("LADYBIRD_NOISE_AUDIO", seed(settings.noiseAudio))
+        set("LADYBIRD_NOISE_METRICS", seed(settings.noiseMetrics))
+        set("LADYBIRD_DEVICE_MEMORY", if (settings.randomUserAgent) listOf(2, 4, 8).random().toString() else null)
         set("LADYBIRD_WEBRTC_HIDE_IP", if (settings.webrtc == WebRtc.HIDE_IP) "1" else null)
         set("LADYBIRD_DISABLE_WEBRTC", if (settings.webrtc == WebRtc.OFF) "1" else null)
         fun own(field: Fingerprint) = settings.fingerprint(field).ifEmpty { null }

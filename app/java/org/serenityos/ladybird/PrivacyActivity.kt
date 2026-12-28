@@ -20,6 +20,9 @@ class PrivacyActivity : ScreenActivity() {
             toggle(R.string.noise_webgl, settings.noiseWebgl, R.string.noise_webgl_about) {
                 settings.noiseWebgl = !settings.noiseWebgl
             },
+            toggle(R.string.noise_metrics, settings.noiseMetrics, R.string.noise_metrics_about) {
+                settings.noiseMetrics = !settings.noiseMetrics
+            },
             toggle(R.string.noise_audio, settings.noiseAudio, R.string.noise_audio_about) {
                 settings.noiseAudio = !settings.noiseAudio
             },

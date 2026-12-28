@@ -1,0 +1,352 @@
+diff --git a/Libraries/LibJS/Rust/src/runtime/math_object.rs b/Libraries/LibJS/Rust/src/runtime/math_object.rs
+index 604aceffc17..7823dbcb887 100644
+--- a/Libraries/LibJS/Rust/src/runtime/math_object.rs
++++ b/Libraries/LibJS/Rust/src/runtime/math_object.rs
+@@ -981,6 +981,26 @@ pub(crate) fn round_to_binary16(number: f64) -> f64 {
+     rounded.copysign(number)
+ }
+ 
++fn blur(result: f64) -> f64 {
++    static SEED: std::sync::LazyLock<u64> = std::sync::LazyLock::new(|| {
++        std::env::var("LADYBIRD_NOISE_METRICS")
++            .ok()
++            .and_then(|seed| seed.parse().ok())
++            .unwrap_or(0)
++    });
++    if *SEED == 0 || !result.is_finite() || result == result.trunc() {
++        return result;
++    }
++    let mut hash = *SEED ^ result.abs().to_bits();
++    hash = (hash ^ (hash >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
++    hash = (hash ^ (hash >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
++    match (hash ^ (hash >> 31)) % 4 {
++        0 => f64::from_bits(result.to_bits() + 1),
++        1 => f64::from_bits(result.to_bits() - 1),
++        _ => result,
++    }
++}
++
+ /// The steps of Math.cos after ToNumber, which JIT code also calls.
+ pub fn cos_of_number(number: f64) -> f64 {
+     // 2. If n is NaN, n is +∞𝔽, or n is -∞𝔽, return NaN.
+@@ -994,7 +1014,7 @@ pub fn cos_of_number(number: f64) -> f64 {
+     }
+ 
+     // 4. Return an implementation-approximated Number value representing the result of the cosine of ℝ(n).
+-    math::cos(number)
++    blur(math::cos(number))
+ }
+ 
+ /// The steps of Math.exp after ToNumber, which JIT code also calls.
+@@ -1015,7 +1035,7 @@ pub fn exp_of_number(number: f64) -> f64 {
+     }
+ 
+     // 5. Return an implementation-approximated Number value representing the result of the exponential function of ℝ(n).
+-    math::exp(number)
++    blur(math::exp(number))
+ }
+ 
+ /// The steps of Math.log after ToNumber, which JIT code also calls.
+@@ -1041,7 +1061,7 @@ pub fn log_of_number(number: f64) -> f64 {
+     }
+ 
+     // 6. Return an implementation-approximated Number value representing the result of the natural logarithm of ℝ(n).
+-    math::log(number)
++    blur(math::log(number))
+ }
+ 
+ /// The steps of Math.sin after ToNumber, which JIT code also calls.
+@@ -1057,7 +1077,7 @@ pub fn sin_of_number(number: f64) -> f64 {
+     }
+ 
+     // 4. Return an implementation-approximated Number value representing the result of the sine of ℝ(n).
+-    math::sin(number)
++    blur(math::sin(number))
+ }
+ 
+ struct TwoSumResult {
+@@ -1084,7 +1104,7 @@ pub fn tan_of_number(number: f64) -> f64 {
+     }
+ 
+     // 4. Return an implementation-approximated Number value representing the result of the tangent of ℝ(n).
+-    math::tan(number)
++    blur(math::tan(number))
+ }
+ 
+ /// The steps of Math.acos after ToNumber, which JIT code also calls.
+@@ -1100,7 +1120,7 @@ pub fn acos_of_number(number: f64) -> f64 {
+     }
+ 
+     // 4. Return an implementation-approximated Number value representing the result of the inverse cosine of ℝ(n).
+-    math::acos(number)
++    blur(math::acos(number))
+ }
+ 
+ /// The steps of Math.acosh after ToNumber, which JIT code also calls.
+@@ -1121,7 +1141,7 @@ pub fn acosh_of_number(number: f64) -> f64 {
+     }
+ 
+     // 5. Return an implementation-approximated Number value representing the result of the inverse hyperbolic cosine of ℝ(n).
+-    math::acosh(number)
++    blur(math::acosh(number))
+ }
+ 
+ /// The steps of Math.asin after ToNumber, which JIT code also calls.
+@@ -1137,7 +1157,7 @@ pub fn asin_of_number(number: f64) -> f64 {
+     }
+ 
+     // 4. Return an implementation-approximated Number value representing the result of the inverse sine of ℝ(n).
+-    math::asin(number)
++    blur(math::asin(number))
+ }
+ 
+ /// The steps of Math.asinh after ToNumber, which JIT code also calls.
+@@ -1148,7 +1168,7 @@ pub fn asinh_of_number(number: f64) -> f64 {
+     }
+ 
+     // 3. Return an implementation-approximated Number value representing the result of the inverse hyperbolic sine of ℝ(n).
+-    math::asinh(number)
++    blur(math::asinh(number))
+ }
+ 
+ /// The steps of Math.atan after ToNumber, which JIT code also calls.
+@@ -1169,7 +1189,7 @@ pub fn atan_of_number(number: f64) -> f64 {
+     }
+ 
+     // 5. Return an implementation-approximated Number value representing the result of the inverse tangent of ℝ(n).
+-    math::atan(number)
++    blur(math::atan(number))
+ }
+ 
+ /// The steps of Math.atanh after ToNumber, which JIT code also calls.
+@@ -1195,7 +1215,7 @@ pub fn atanh_of_number(number: f64) -> f64 {
+     }
+ 
+     // 6. Return an implementation-approximated Number value representing the result of the inverse hyperbolic tangent of ℝ(n).
+-    math::atanh(number)
++    blur(math::atanh(number))
+ }
+ 
+ /// The steps of Math.hypot after ToNumber, which JIT code also calls.
+@@ -1343,7 +1363,7 @@ pub fn cbrt_of_number(number: f64) -> f64 {
+     }
+ 
+     // 3. Return an implementation-approximated Number value representing the result of the cube root of ℝ(n).
+-    math::cbrt(number)
++    blur(math::cbrt(number))
+ }
+ 
+ /// The steps of Math.cosh after ToNumber, which JIT code also calls.
+@@ -1364,7 +1384,7 @@ pub fn cosh_of_number(number: f64) -> f64 {
+     }
+ 
+     // 5. Return an implementation-approximated Number value representing the result of the hyperbolic cosine of ℝ(n).
+-    math::cosh(number)
++    blur(math::cosh(number))
+ }
+ 
+ /// The steps of Math.expm1 after ToNumber, which JIT code also calls.
+@@ -1380,7 +1400,7 @@ pub fn expm1_of_number(number: f64) -> f64 {
+     }
+ 
+     // 4. Return an implementation-approximated Number value representing the result of subtracting 1 from the exponential function of ℝ(n).
+-    math::expm1(number)
++    blur(math::expm1(number))
+ }
+ 
+ /// The steps of Math.log1p after ToNumber, which JIT code also calls.
+@@ -1401,7 +1421,7 @@ pub fn log1p_of_number(number: f64) -> f64 {
+     }
+ 
+     // 5. Return an implementation-approximated Number value representing the result of the natural logarithm of 1 + ℝ(n).
+-    math::log1p(number)
++    blur(math::log1p(number))
+ }
+ 
+ /// The steps of Math.log10 after ToNumber, which JIT code also calls.
+@@ -1427,7 +1447,7 @@ pub fn log10_of_number(number: f64) -> f64 {
+     }
+ 
+     // 6. Return an implementation-approximated Number value representing the result of the base 10 logarithm of ℝ(n).
+-    math::log10(number)
++    blur(math::log10(number))
+ }
+ 
+ /// The steps of Math.log2 after ToNumber, which JIT code also calls.
+@@ -1453,7 +1473,7 @@ pub fn log2_of_number(number: f64) -> f64 {
+     }
+ 
+     // 6. Return an implementation-approximated Number value representing the result of the base 2 logarithm of ℝ(n).
+-    math::log2(number)
++    blur(math::log2(number))
+ }
+ 
+ /// The steps of Math.sinh after ToNumber, which JIT code also calls.
+@@ -1464,7 +1484,7 @@ pub fn sinh_of_number(number: f64) -> f64 {
+     }
+ 
+     // 3. Return an implementation-approximated Number value representing the result of the hyperbolic sine of ℝ(n).
+-    math::sinh(number)
++    blur(math::sinh(number))
+ }
+ 
+ /// The steps of Math.tanh after ToNumber, which JIT code also calls.
+@@ -1485,5 +1505,5 @@ pub fn tanh_of_number(number: f64) -> f64 {
+     }
+ 
+     // 5. Return an implementation-approximated Number value representing the result of the hyperbolic tangent of ℝ(n).
+-    math::tanh(number)
++    blur(math::tanh(number))
+ }
+diff --git a/Libraries/LibWeb/Bindings/Rust/src/dom/element.rs b/Libraries/LibWeb/Bindings/Rust/src/dom/element.rs
+index d0162c51719..eaeda98cf1a 100644
+--- a/Libraries/LibWeb/Bindings/Rust/src/dom/element.rs
++++ b/Libraries/LibWeb/Bindings/Rust/src/dom/element.rs
+@@ -786,15 +786,29 @@ pub(crate) fn computed_style_map(
+     }))
+ }
+ 
++pub(crate) fn blur_metric(value: f64) -> f64 {
++    static SEED: std::sync::LazyLock<u64> = std::sync::LazyLock::new(|| {
++        std::env::var("LADYBIRD_NOISE_METRICS")
++            .ok()
++            .and_then(|seed| seed.parse().ok())
++            .unwrap_or(0)
++    });
++    if *SEED == 0 || !value.is_finite() || value == value.trunc() {
++        return value;
++    }
++    let step = (*SEED % 101) as f64 - 50.0;
++    value * (1.0 + (step + 0.5) * 1e-6)
++}
++
+ /// https://drafts.csswg.org/cssom-view/#dom-element-getboundingclientrect
+ pub(crate) fn get_bounding_client_rect(this: &DomNode, cx: &BrandedCallContext<'_>) -> WebIdlResult<Ref<DOMRect>> {
+     let rect = libweb_rust::dom::cssom_view::element_bounding_client_rect(cx, this.cell());
+     Ok(allocate(cx.vm(), |_| {
+         DOMRect::new(
+-            rect.x.to_double(),
+-            rect.y.to_double(),
+-            rect.width.to_double(),
+-            rect.height.to_double(),
++            blur_metric(rect.x.to_double()),
++            blur_metric(rect.y.to_double()),
++            blur_metric(rect.width.to_double()),
++            blur_metric(rect.height.to_double()),
+         )
+     }))
+ }
+@@ -809,10 +823,10 @@ pub(crate) fn get_client_rects(this: &DomNode, cx: &BrandedCallContext<'_>) -> W
+     for rect in rects {
+         created.push(allocate(vm, |_| {
+             DOMRect::new(
+-                rect.x.to_double(),
+-                rect.y.to_double(),
+-                rect.width.to_double(),
+-                rect.height.to_double(),
++                blur_metric(rect.x.to_double()),
++                blur_metric(rect.y.to_double()),
++                blur_metric(rect.width.to_double()),
++                blur_metric(rect.height.to_double()),
+             )
+         }));
+     }
+diff --git a/Libraries/LibWeb/Bindings/Rust/src/dom/range.rs b/Libraries/LibWeb/Bindings/Rust/src/dom/range.rs
+index 13fb98f5fe5..417e77bea72 100644
+--- a/Libraries/LibWeb/Bindings/Rust/src/dom/range.rs
++++ b/Libraries/LibWeb/Bindings/Rust/src/dom/range.rs
+@@ -11,6 +11,7 @@
+ 
+ //! Range, https://dom.spec.whatwg.org/#interface-range
+ 
++use crate::dom::element::blur_metric;
+ use core::ffi::c_void;
+ use core::mem::offset_of;
+ 
+@@ -112,7 +113,14 @@ fn range_outcome_exception(outcome: RangeOutcome) -> Exception {
+ 
+ /// A DOMRect with the coordinates of `rect`, created in the realm of the call.
+ fn dom_rect(cx: &BrandedCallContext<'_>, rect: ClientRect) -> Ref<DOMRect> {
+-    allocate(cx.vm(), |_| DOMRect::new(rect.x, rect.y, rect.width, rect.height))
++    allocate(cx.vm(), |_| {
++        DOMRect::new(
++            blur_metric(rect.x),
++            blur_metric(rect.y),
++            blur_metric(rect.width),
++            blur_metric(rect.height),
++        )
++    })
+ }
+ 
+ // https://dom.spec.whatwg.org/#concept-live-range
+diff --git a/Libraries/LibWeb/Bindings/Rust/src/html/navigator_mixins.rs b/Libraries/LibWeb/Bindings/Rust/src/html/navigator_mixins.rs
+index 1cf7d91f036..3b1e7d83fab 100644
+--- a/Libraries/LibWeb/Bindings/Rust/src/html/navigator_mixins.rs
++++ b/Libraries/LibWeb/Bindings/Rust/src/html/navigator_mixins.rs
+@@ -285,6 +285,12 @@ pub(crate) fn hardware_concurrency() -> u64 {
+ 
+ // https://www.w3.org/TR/device-memory/#computing-device-memory-value
+ pub(crate) fn device_memory() -> f64 {
++    if let Some(memory) = std::env::var("LADYBIRD_DEVICE_MEMORY")
++        .ok()
++        .and_then(|memory| memory.parse().ok())
++    {
++        return memory;
++    }
+     // The value is calculated by using the actual device memory in MiB then rounding it to the nearest number where
+     // only the most significant bit can be set and the rest are zeros (nearest power of two).
+     let memory_in_bytes = web_html_physical_memory_bytes();
+diff --git a/Libraries/LibWeb/Bindings/Rust/src/web_gl/extensions.rs b/Libraries/LibWeb/Bindings/Rust/src/web_gl/extensions.rs
+index cfa51e5600f..5c86155cbfc 100644
+--- a/Libraries/LibWeb/Bindings/Rust/src/web_gl/extensions.rs
++++ b/Libraries/LibWeb/Bindings/Rust/src/web_gl/extensions.rs
+@@ -183,11 +183,35 @@ fn is_supported(context: &ContextState, extension: &Extension) -> bool {
+     })
+ }
+ 
++fn is_masked(name: &str) -> bool {
++    const OPTIONAL: [&str; 9] = [
++        "EXT_blend_minmax",
++        "EXT_disjoint_timer_query",
++        "EXT_disjoint_timer_query_webgl2",
++        "EXT_float_blend",
++        "EXT_shader_texture_lod",
++        "EXT_texture_filter_anisotropic",
++        "KHR_parallel_shader_compile",
++        "OES_fbo_render_mipmap",
++        "WEBGL_debug_shaders",
++    ];
++    let Some(seed) = std::env::var("LADYBIRD_NOISE_WEBGL")
++        .ok()
++        .and_then(|seed| seed.parse::<u64>().ok())
++    else {
++        return false;
++    };
++    OPTIONAL
++        .iter()
++        .position(|optional| *optional == name)
++        .is_some_and(|index| (seed >> (index * 2)) & 3 == 0)
++}
++
+ impl ContextState {
+     pub(crate) fn supported_extensions(&self) -> Vec<Utf16String> {
+         AVAILABLE_WEBGL_EXTENSIONS
+             .iter()
+-            .filter(|extension| is_supported(self, extension))
++            .filter(|extension| is_supported(self, extension) && !is_masked(extension.name))
+             .map(|extension| Utf16String::from_ascii(extension.name.as_bytes()))
+             .collect()
+     }
+@@ -202,7 +226,11 @@ impl ContextState {
+         let name = ascii_bytes(name)?;
+         let extension = AVAILABLE_WEBGL_EXTENSIONS
+             .iter()
+-            .find(|extension| extension.name.as_bytes().eq_ignore_ascii_case(&name) && is_supported(self, extension))?;
++            .find(|extension| {
++                extension.name.as_bytes().eq_ignore_ascii_case(&name)
++                    && is_supported(self, extension)
++                    && !is_masked(extension.name)
++            })?;
+ 
+         // "Multiple calls to getExtension with the same extension string, taking into account case-insensitive
+         // comparison, must return the same object as long as the extension is enabled."

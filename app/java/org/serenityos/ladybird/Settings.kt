@@ -47,6 +47,10 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("noiseWebgl", true)
         set(value) = save("noiseWebgl", value)
 
+    var noiseMetrics: Boolean
+        get() = prefs.getBoolean("noiseMetrics", true)
+        set(value) = save("noiseMetrics", value)
+
     var noiseAudio: Boolean
         get() = prefs.getBoolean("noiseAudio", true)
         set(value) = save("noiseAudio", value)

@@ -56,7 +56,7 @@ class SiteData(private val browser: LadybirdActivity) {
         browser.sitePermissionDecisions().filter { Store.siteOf(it.origin) == site }
             .forEach { browser.setSitePermission(it.origin, it.permission, "") }
         browser.store.forget { matches(it.url) }
-        browser.tabs.forgetClosed { matches(it) }
+        browser.tabs.dismissUndo()
         browser.tabs.all.filter { matches(it.url) }.forEach { it.view?.impl?.reload() }
     }
 
@@ -91,7 +91,7 @@ class SiteData(private val browser: LadybirdActivity) {
         browser.clearBrowsingData()
         browser.sitePermissionDecisions().forEach { browser.setSitePermission(it.origin, it.permission, "") }
         browser.store.forget { true }
-        browser.tabs.forgetClosed { true }
+        browser.tabs.dismissUndo()
         browser.toast(browser.getString(R.string.data_restarting))
         browser.window.decorView.postDelayed({ browser.restart() }, RESTART_DELAY)
     }

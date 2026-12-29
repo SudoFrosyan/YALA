@@ -121,6 +121,7 @@ class LadybirdActivity : Activity() {
         if (!started)
             return
         isolated?.setOnScreen(false)
+        tabs.dismissUndo()
         lock.onStop()
         nativePauseAllMedia(false)
         tabs.active?.readyImpl?.setVisible(false)

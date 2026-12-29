@@ -1,0 +1,43 @@
+diff --git a/Libraries/LibSandbox/SandboxAndroid.cpp b/Libraries/LibSandbox/SandboxAndroid.cpp
+index aabb8abb68..a720e431f1 100644
+--- a/Libraries/LibSandbox/SandboxAndroid.cpp
++++ b/Libraries/LibSandbox/SandboxAndroid.cpp
+@@ -151,6 +151,7 @@ SeccompPolicy android_system_service_seccomp_policy()
+     policy.allow_common_runtime();
+     // The system loads the libraries of the services' devices and codecs as they're asked for.
+     policy.allow_executable_memory_mappings();
++    policy.refuse_process_memory_reads();
+     return policy;
+ }
+ 
+diff --git a/Libraries/LibSandbox/Seccomp.cpp b/Libraries/LibSandbox/Seccomp.cpp
+index 95dde02e82..2815c97734 100644
+--- a/Libraries/LibSandbox/Seccomp.cpp
++++ b/Libraries/LibSandbox/Seccomp.cpp
+@@ -2940,6 +2940,14 @@ void SeccompPolicy::allow_android_device_operations()
+     allow_gpu_device_operations();
+ }
+ 
++void SeccompPolicy::refuse_process_memory_reads()
++{
++    for (u32 syscall_number : { __NR_process_vm_readv, __NR_ptrace }) {
++        append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, syscall_number, 0, 1));
++        append(SECCOMP_ERRNO(EPERM));
++    }
++}
++
+ // Bionic has netd mark internet sockets as they connect and send, with which Android routes them, such as through a VPN.
+ // It asks netd over a UNIX socket, as seccomp can't tell from others, so the file broker decides which one it connects to.
+ void SeccompPolicy::allow_android_network()
+diff --git a/Libraries/LibSandbox/Seccomp.h b/Libraries/LibSandbox/Seccomp.h
+index b0d67abf18..d4a24278a4 100644
+--- a/Libraries/LibSandbox/Seccomp.h
++++ b/Libraries/LibSandbox/Seccomp.h
+@@ -38,6 +38,7 @@ public:
+ #if defined(AK_OS_ANDROID)
+     void allow_android_network();
+     void allow_android_device_operations();
++    void refuse_process_memory_reads();
+ #endif
+     void allow_memory_without_executable_mappings();
+     void allow_executable_memory_mappings();

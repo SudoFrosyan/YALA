@@ -9,7 +9,7 @@ import android.widget.PopupMenu
 class BrowserMenu(private val browser: LadybirdActivity) {
     companion object {
         val HIDEABLE = listOf(
-            R.string.menu_reload, R.string.menu_forward, R.string.menu_find, R.string.menu_private, R.string.menu_reopen,
+            R.string.menu_reload, R.string.menu_forward, R.string.menu_find, R.string.menu_private,
             R.string.menu_history, R.string.menu_downloads, R.string.menu_extensions, R.string.menu_cookies,
             R.string.menu_clear_data, R.string.menu_desktop_on, R.string.menu_zoom, R.string.menu_console,
             R.string.engine_log, R.string.menu_exit,
@@ -34,7 +34,6 @@ class BrowserMenu(private val browser: LadybirdActivity) {
             if (tab == null || !tab.canGoForward) null else R.string.menu_forward to { tab.view?.impl?.traverseHistory(1) },
             R.string.menu_find to { browser.ui.findOnPage() },
             R.string.menu_private to { browser.tabs.newTab(true) },
-            if (!browser.tabs.canReopen) null else R.string.menu_reopen to { browser.tabs.reopen() },
             R.string.menu_history to { open(HistoryActivity::class.java) },
             R.string.menu_downloads to { open(DownloadsActivity::class.java) },
             R.string.menu_extensions to { browser.extensions.showList() },

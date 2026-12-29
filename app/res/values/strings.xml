@@ -215,7 +215,7 @@
     <string name="default_deny">Отклонять</string>
     <string name="menu_items_title">Пункты меню</string>
     <string name="menu_items_hint">Что показывать в трёх точках</string>
-    <string name="menu_reopen">Вернуть вкладку</string>
+    <string name="reopen">Вернуть</string>
     <string name="menu_desktop">Режим ПК</string>
     <string name="fp_real">%1$s: настоящее</string>
     <string name="fp_custom">%1$s: своё</string>

@@ -4,16 +4,11 @@ import android.app.Dialog
 import android.content.Intent
 
 class Tabs(private val browser: LadybirdActivity) {
-    private companion object {
-        const val CLOSED_LIMIT = 20
-    }
-
     private val list = mutableListOf<Tab>()
     private var dialog: Dialog? = null
     private var reported = ""
     private var saving = true
-    private val closed = ArrayDeque<String>()
-    val canReopen: Boolean get() = closed.isNotEmpty()
+    private val undo = UndoPopup(browser)
 
     var active: Tab? = null
         private set
@@ -56,6 +51,7 @@ class Tabs(private val browser: LadybirdActivity) {
     }
 
     fun releaseAll() {
+        undo.dismiss()
         dialog?.dismiss()
         list.forEach { it.close() }
         list.clear()
@@ -148,11 +144,8 @@ class Tabs(private val browser: LadybirdActivity) {
         if (index < 0)
             return
         val wasActive = tab === active
-        if (!tab.isPrivate && Store.isWeb(tab.url)) {
-            closed.addLast(tab.url)
-            if (closed.size > CLOSED_LIMIT)
-                closed.removeFirst()
-        }
+        val url = tab.url.takeIf { !tab.isPrivate && Store.isWeb(it) }
+        val title = tab.label
         tab.close()
         list.removeAt(index)
         if (tab.isPrivate && list.none { it.isPrivate })
@@ -165,14 +158,15 @@ class Tabs(private val browser: LadybirdActivity) {
             active?.let { browser.ui.refresh(it) }
         }
         report()
+        if (url != null)
+            undo.show(title) {
+                dismissList()
+                openInNewTab(url, isPrivate = false)
+            }
     }
 
-    fun reopen() {
-        closed.removeLastOrNull()?.let { openInNewTab(it, isPrivate = false) }
-    }
-
-    fun forgetClosed(matches: (String) -> Boolean) {
-        closed.removeAll { matches(it) }
+    fun dismissUndo() {
+        undo.dismiss()
     }
 
     fun crashed(tab: Tab) {
